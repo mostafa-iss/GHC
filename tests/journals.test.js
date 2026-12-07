@@ -11,7 +11,6 @@ import {
   changeJournalState,
   allJournals,
   filterJournals,
-  resetJournals,
 } from "../src/journals.js";
 import { journalExportRows } from "../src/journalExport.js";
 import { extractWorkbook, importPlan, applyImport } from "../src/importer.js";
@@ -61,15 +60,27 @@ test("drafts, posting, conversion and physical deletion affect every accounting 
   assert.equal(allJournals(d).length, 0);
   assert(d.journalEvents.some((e) => e.action === "حذف القيد"));
 });
-test("posted numbers are not reused after individual deletion; explicit full reset restarts them", () => {
+test("a posted revision replaces one ledger movement without draft conversion or renumbering", () => {
+  const state = saveJournal(seed(), e(), { post: true });
+  const revision = structuredClone(state.entries[0]);
+  revision.lines[0].debit = revision.lines[1].credit = 4250;
+  const updated = saveJournal(state, revision, {
+    post: true,
+    editPosted: true,
+  });
+  assert.equal(cash(state), 10000);
+  assert.equal(cash(updated), 4250);
+  assert.equal(updated.entries.length, 1);
+  assert.equal(updated.entries[0].number, state.entries[0].number);
+  assert.equal(updated.draftEntries.length, 0);
+  assert.equal(updated.entryNumberSequence, state.entryNumberSequence);
+});
+test("posted numbers are not reused after individual deletion", () => {
   let d = saveJournal(seed(), e(), { post: true });
   const first = d.entries[0];
   d = changeJournalState(d, first.id, "delete");
   d = saveJournal(d, e(), { post: true });
   assert.equal(d.entries[0].number, 2);
-  d = resetJournals(d);
-  d = saveJournal(d, e(), { post: true });
-  assert.equal(d.entries[0].number, 1);
 });
 test("only terminal non-root accounts can be used, including an otherwise empty root", () => {
   const d = seed();

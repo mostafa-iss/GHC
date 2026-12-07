@@ -6,5 +6,10 @@
 @import "./styles/chart.css";
 @import "./styles/ledger.css";
 @import "./styles/attachments.css";
-@import "./styles/ghc.css";
+@import "./styles/report-workflows.css";
+@import "./styles/workspace.css";
+@import "./styles/accounting-layout.css";
+@import "./styles/financial-overview.css";
+@import "./styles/journal-editor.css";
 @import "./styles/print.css";
+@import "./styles/ghc.css";

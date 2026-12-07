@@ -1,3 +1,4 @@
+import { selectBySearch } from "../tests/support/selectBySearch.js";
 import { test, expect } from "../tests/support/browser.js";
 import { seed } from "../src/accounting.js";
 import { readFileSync } from "node:fs";
@@ -52,8 +53,8 @@ test("parent ledger isolates each child account, opening and running balances; f
     .getByRole("navigation")
     .getByRole("button", { name: "حساب الأستاذ", exact: true })
     .click();
-  await page.getByLabel("نوع الحساب", { exact: true }).selectOption("main");
-  await page.getByLabel("الحساب", { exact: true }).selectOption("asset");
+  await selectBySearch(page, "نوع الحساب", "رئيسي");
+  await selectBySearch(page, "الحساب", "الاصول");
   await page.getByLabel("من تاريخ", { exact: true }).fill("2026-02-01");
   await page.getByLabel("إلى تاريخ", { exact: true }).fill("2026-02-28");
   await expect(page.locator(".ledger-account-heading")).toHaveCount(2);
@@ -87,14 +88,14 @@ test("parent ledger isolates each child account, opening and running balances; f
   const final = sheet.lastRow.values;
   expect(final.slice(6)).toEqual([70, 55, 315, 0]);
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-grouped-ledger.png",
+    path: "/workspace/artifacts/ghc-grouped-ledger.png",
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByLabel("مركز التكلفة", { exact: true }).selectOption("one");
+  await selectBySearch(page, "مركز التكلفة", "مركز أول");
   await expect(cash.locator(".ledger-account-total")).toContainText("45.00");
-  await page.getByLabel("نوع الحساب", { exact: true }).selectOption("sub");
-  await page.getByLabel("الحساب", { exact: true }).selectOption("courses");
+  await selectBySearch(page, "نوع الحساب", "فرعي");
+  await selectBySearch(page, "الحساب", "٤١٠١");
   await expect(page.locator(".ledger-account-heading")).toHaveCount(1);
   await expect(page.locator("tfoot td")).toHaveText([
     "الإجمالي (SAR)",
@@ -119,4 +120,31 @@ test("parent ledger isolates each child account, opening and running balances; f
     ),
   ).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test("typing in the ledger account field narrows options and commits only an explicit choice", async ({
+  page,
+}) => {
+  await page.goto("/#/ledger");
+  await page.getByRole("button", { name: "استكشاف النسخة التجريبية" }).click();
+  const field = page.getByRole("combobox", { name: "الحساب", exact: true });
+  await field.fill("١١٠");
+  const results = page.getByRole("listbox", { name: "الحساب", exact: true });
+  await expect(results.getByRole("option")).toHaveCount(2);
+  await field.press("ArrowDown");
+  await field.press("Enter");
+  await expect(field).toHaveValue("1102 — البنك");
+  await field.fill("غير موجود");
+  await expect(results.getByRole("option")).toHaveCount(0);
+  await expect(results).toContainText("لا توجد نتائج مطابقة");
+  await field.press("Escape");
+  await expect(field).toHaveValue("1102 — البنك");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await field.fill("صند");
+  await results.getByRole("option", { name: /الصندوق/ }).click();
+  await expect(field).toHaveValue("1101 — الصندوق");
+  await field.click();
+  await results.getByRole("option", { name: "إلغاء اختيار الحساب" }).click();
+  await expect(field).toHaveValue("");
+  await expect(page.locator(".ledger-selected-account")).toHaveCount(0);
 });

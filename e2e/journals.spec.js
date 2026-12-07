@@ -1,3 +1,4 @@
+import { selectBySearch } from "../tests/support/selectBySearch.js";
 import { test, expect } from "../tests/support/browser.js";
 import { readFileSync } from "node:fs";
 import ExcelJS from "exceljs";
@@ -38,7 +39,7 @@ test("Daftra journal workspace: draft, post, Arabic title/account search, full d
   await expect(page.locator(".journal-row")).toHaveCount(1);
   await expect(page.locator(".journal-row")).toContainText("مسودة");
   await page.getByRole("button", { name: "قائمة الدخل", exact: true }).click();
-  await expect(page.locator(".income-table tfoot")).toContainText("0.00");
+  await expect(page.locator(".net-income")).toContainText("0.00");
   await page
     .getByRole("button", { name: "القيود اليومية", exact: true })
     .click();
@@ -47,12 +48,12 @@ test("Daftra journal workspace: draft, post, Arabic title/account search, full d
   await page.getByLabel("بحث بعنوان القيد").fill("xyz");
   await expect(page.locator(".journal-row")).toHaveCount(0);
   await page.getByLabel("بحث بعنوان القيد").fill("تجو");
-  await page.getByLabel("تصفية القيود بالحساب").selectOption("bank");
+  await selectBySearch(page, "تصفية القيود بالحساب", "1102");
   await expect(page.locator(".journal-row")).toHaveCount(0);
-  await page.getByLabel("تصفية القيود بالحساب").selectOption("courses");
+  await selectBySearch(page, "تصفية القيود بالحساب", "الدورات");
   await expect(page.locator(".journal-row")).toHaveCount(1);
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-journal-list-new.png",
+    path: "/workspace/artifacts/ghc-journal-list-new.png",
     fullPage: true,
   });
   await page.locator(".journal-title").click();
@@ -63,11 +64,11 @@ test("Daftra journal workspace: draft, post, Arabic title/account search, full d
   await page.getByRole("button", { name: "ترحيل القيد", exact: true }).click();
   await expect(page.locator(".journal-detail-heading")).toContainText("مرحّل");
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-journal-detail-new.png",
+    path: "/workspace/artifacts/ghc-journal-detail-new.png",
     fullPage: true,
   });
   await page.getByRole("button", { name: "قائمة الدخل", exact: true }).click();
-  await expect(page.locator(".income-table tfoot")).toContainText("500.00");
+  await expect(page.locator(".net-income")).toContainText("500.00");
   await page
     .getByRole("button", { name: "القيود اليومية", exact: true })
     .click();
@@ -86,7 +87,7 @@ test("Daftra journal workspace: draft, post, Arabic title/account search, full d
     .click();
   await expect(page.locator(".journal-detail-heading")).toContainText("مسودة");
   await page.getByRole("button", { name: "قائمة الدخل", exact: true }).click();
-  await expect(page.locator(".income-table tfoot")).toContainText("0.00");
+  await expect(page.locator(".net-income")).toContainText("0.00");
   await page
     .getByRole("button", { name: "القيود اليومية", exact: true })
     .click();

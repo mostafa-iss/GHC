@@ -1,3 +1,4 @@
+import SearchSelect from "./SearchSelect";
 import React, { useMemo, useState } from "react";
 import { Download, Printer, ChevronDown, ChevronLeft } from "lucide-react";
 import BrandLogo from "./BrandLogo.jsx";
@@ -40,7 +41,9 @@ export default function IncomeStatement({ data, onAccountOpen }) {
     ...report,
     sections: report.sections.map((s) => ({
       ...s,
-      rows: s.rows.filter((r) => !hideZero || r.values.some(Boolean)),
+      rows: s.rows.filter(
+        (r) => !hideZero || (monthly ? r.values.some(Boolean) : r.total !== 0),
+      ),
     })),
   };
   const cells = (r) => (
@@ -116,14 +119,13 @@ export default function IncomeStatement({ data, onAccountOpen }) {
           </label>
           <label className="field">
             مركز التكلفة
-            <select value={center} onChange={(e) => setCenter(e.target.value)}>
-              <option value="">جميع مراكز التكلفة</option>
-              {data.centers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <SearchSelect
+              label="مركز التكلفة"
+              items={data.centers}
+              value={center}
+              onChange={setCenter}
+              emptyLabel="جميع مراكز التكلفة"
+            />
           </label>
         </div>
         <div className="income-toolbar income-actions">
@@ -133,7 +135,7 @@ export default function IncomeStatement({ data, onAccountOpen }) {
               checked={hideZero}
               onChange={(e) => setHideZero(e.target.checked)}
             />
-            إخفاء الحسابات بدون حركة
+            إخفاء الحسابات الصفرية
           </label>
           <div className="actions">
             <button disabled={Boolean(invalid)} onClick={() => window.print()}>
@@ -181,7 +183,7 @@ export default function IncomeStatement({ data, onAccountOpen }) {
             <div className="report-title">
               <BrandLogo className="report-logo" />
               <span className="income-eyebrow">
-                GHC ACADEMY · التقارير المالية
+                GHC Academy · التقارير المالية
               </span>
               <h2>قائمة الدخل</h2>
               <p>{subtitle}</p>

@@ -1,3 +1,4 @@
+import SearchSelect from "./SearchSelect";
 import React, { useMemo, useState } from "react";
 import { Download, Printer, CheckCircle2, AlertCircle } from "lucide-react";
 import BrandLogo from "./BrandLogo";
@@ -179,18 +180,13 @@ export default function FinancialReports({ kind, data, onAccountOpen }) {
               </label>
               <label className="field">
                 مركز التكلفة
-                <select
-                  aria-label="مركز تكلفة المقارنة"
+                <SearchSelect
+                  label="مركز تكلفة المقارنة"
+                  items={data.centers}
                   value={center}
-                  onChange={(e) => setCenter(e.target.value)}
-                >
-                  <option value="">جميع مراكز التكلفة</option>
-                  {data.centers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setCenter}
+                  emptyLabel="جميع مراكز التكلفة"
+                />
               </label>
             </>
           )}

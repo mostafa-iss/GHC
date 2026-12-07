@@ -6,7 +6,6 @@ import { seed } from "../src/accounting.js";
 import {
   saveJournal,
   changeJournalState,
-  resetJournals,
 } from "../src/journals.js";
 import { restoredState } from "../src/backup.js";
 const admin = "526918f2-5859-4b08-a1d4-97a44fb783a7",
@@ -59,6 +58,7 @@ test("database enforces roles, preserves journals, tracks trusted session identi
       [accountant],
     );
     await db.exec(sql("migrations/004_activity_identity.sql"));
+    await db.exec(sql("migrations/006_edit_posted_journals.sql"));
     const historical = (
       await db.query(
         "select actor_email from accounting_audit where description='سجل قديم'",
@@ -107,6 +107,14 @@ test("database enforces roles, preserves journals, tracks trusted session identi
     assert.equal(forged.role, "accountant");
     assert.equal(forged.sessionId, staffSid);
     let d = (await state()).data;
+    const revision = structuredClone(d.entries[0]);
+    revision.lines[0].debit = revision.lines[1].credit = 1200;
+    d = saveJournal(d, revision, { post: true, editPosted: true });
+    await save(d);
+    assert.equal((await db.query("select app_activity('posted',null) as rows")).rows[0].rows[0].action, "تعديل قيد مرحّل");
+    const renumbered = structuredClone(d);
+    renumbered.entries[0].number++;
+    await assert.rejects(save(renumbered), /رقم قيد مرحّل/);
     d = saveJournal(
       d,
       {
@@ -183,7 +191,7 @@ test("database enforces roles, preserves journals, tracks trusted session identi
       save(changeJournalState(d, "draft", "delete")),
       /للأدمن فقط/,
     );
-    await assert.rejects(save(resetJournals(d)), /للأدمن فقط/);
+    await assert.rejects(save({ ...d, entries: [], draftEntries: [] }), /للأدمن فقط/);
     await assert.rejects(
       save(
         restoredState(

@@ -79,10 +79,12 @@ begin
   end loop;
  end loop;
 
- -- Existing posted entries can be deleted or moved to drafts, but edited only after draft conversion.
- for entry in select value from jsonb_array_elements(current_data->'entries') loop
-  if exists(select 1 from jsonb_array_elements(new_data->'entries') candidate where candidate->>'id'=entry->>'id' and candidate<>entry) then raise exception 'حوّل القيد إلى مسودة قبل تعديله'; end if;
- end loop;
+ -- Preserve posted journal numbers when saving a balanced revision in place.
+ if exists (select 1 from jsonb_array_elements(current_data->'entries') previous
+   join jsonb_array_elements(new_data->'entries') revised on revised->>'id'=previous->>'id'
+   where revised->'number' is distinct from previous->'number') then
+   raise exception 'لا يمكن تغيير رقم قيد مرحّل';
+ end if;
  -- Keep classifications stable for posted accounts.
  if exists(select 1 from jsonb_array_elements(current_data->'accounts') old join jsonb_array_elements(new_data->'accounts') fresh on old->>'id'=fresh->>'id' where old->>'type'<>fresh->>'type' and exists(select 1 from jsonb_array_elements(current_data->'entries') e cross join lateral jsonb_array_elements(e->'lines') l where l->>'accountId'=old->>'id')) then raise exception 'لا يمكن تغيير تصنيف حساب مرتبط بقيود'; end if;
  perform set_config('ghaith.validated','yes',true);
@@ -100,7 +102,7 @@ begin
 end;$$;
 create trigger guard_accounting_update before update on public.accounting_state for each row execute function public.guard_state_write();
 
-insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('attachments','attachments',false,5242880,array['application/pdf','image/png','image/jpeg','image/webp']) on conflict(id) do nothing;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('attachments','attachments',false,5242880,array['application/pdf','image/png','image/jpeg','image/webp','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.wordprocessingml.document']) on conflict(id) do nothing;
 create policy "members read attachments" on storage.objects for select to authenticated using(bucket_id='attachments' and exists(select 1 from public.accounting_members where user_id=auth.uid()));
 create policy "members upload attachments" on storage.objects for insert to authenticated with check(bucket_id='attachments' and exists(select 1 from public.accounting_members where user_id=auth.uid()));
 create policy "members clean failed uploads" on storage.objects for delete to authenticated using(bucket_id='attachments' and exists(select 1 from public.accounting_members where user_id=auth.uid()));

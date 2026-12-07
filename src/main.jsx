@@ -1,6 +1,6 @@
+import DashboardTrend from "./DashboardTrend.jsx";
 import ActivityLog from "./ActivityLog.jsx";
 import BatchJournalPrint from "./BatchJournalPrint.jsx";
-import JournalSort from "./JournalSort.jsx";
 import DevicesPanel from "./DevicesPanel.jsx";
 import { accessRpc, deviceInfo } from "./access.js";
 import IncomeStatement from "./IncomeStatement.jsx";
@@ -20,6 +20,9 @@ import {
   Paperclip,
   Trash2,
   ChevronLeft,
+  ChevronDown,
+  PanelRightClose,
+  PanelRightOpen,
   Menu,
   CheckCircle2,
   AlertCircle,
@@ -61,8 +64,9 @@ import {
 import JournalFilters, { emptyJournalFilter } from "./JournalFilters";
 import JournalList, { journalLabel } from "./JournalList";
 import AccountChip from "./AccountChip";
+import usePageHistory from "./usePageHistory";
 import useOverlayFocus from "./useOverlayFocus";
-import AccountSelect from "./AccountSelect";
+import SearchSelect from "./SearchSelect";
 import FinancialReports from "./FinancialReports";
 import FinancePanel from "./FinancePanel";
 import TemplatesPanel from "./TemplatesPanel";
@@ -82,7 +86,6 @@ import {
   filterJournals,
   sortJournals,
   changeJournalState,
-  resetJournals,
   validateDraft,
 } from "./journals";
 import { exportJournals } from "./journalExport";
@@ -109,42 +112,74 @@ const blankLine = () => ({
   debit: "",
   credit: "",
 });
-const pages = [
-  ["dashboard", "نظرة عامة", LayoutDashboard],
-  ["entries", "القيود اليومية", BookOpen],
-  ["accounts", "شجرة الحسابات", GitBranch],
-  ["centers", "مراكز التكلفة", Layers],
-  ["finance", "خزائن وحسابات بنكية", Landmark],
-  ["templates", "قوالب القيود", BookCopy],
-  ["ledger", "حساب الأستاذ", FileBarChart],
-  ["trial", "ميزان المراجعة", Scale],
-  ["income", "قائمة الدخل", TrendingUp],
-  ["comparison", "المقارنة الشهرية", BarChart3],
-  ["balance", "قائمة المركز المالي", Scale],
-  ["backup", "النسخ الاحتياطية", ArchiveRestore],
-  ["audit", "سجل التعديلات", BookOpen],
-  ["devices", "الأجهزة والجلسات", Monitor],
+const navigation = [
+  {
+    id: "work",
+    label: "مساحة العمل",
+    pages: [
+      ["dashboard", "نظرة عامة", LayoutDashboard],
+      ["entries", "القيود اليومية", BookOpen],
+      ["accounts", "شجرة الحسابات", GitBranch],
+      ["centers", "مراكز التكلفة", Layers],
+      ["finance", "خزائن وحسابات بنكية", Landmark],
+      ["templates", "قوالب القيود", BookCopy],
+    ],
+  },
+  {
+    id: "reports",
+    label: "التقارير المالية",
+    pages: [
+      ["ledger", "حساب الأستاذ", FileBarChart],
+      ["trial", "ميزان المراجعة", Scale],
+      ["income", "قائمة الدخل", TrendingUp],
+      ["monthlyIncome", "قائمة الدخل الشهرية", TrendingUp],
+      ["comparison", "المقارنة الشهرية", BarChart3],
+      ["balance", "قائمة المركز المالي", Scale],
+    ],
+  },
+  {
+    id: "management",
+    label: "إدارة النظام",
+    pages: [
+      ["backup", "النسخ الاحتياطية", ArchiveRestore],
+      ["audit", "سجل التعديلات", BookOpen],
+      ["devices", "الأجهزة والجلسات", Monitor],
+    ],
+  },
 ];
+const pages = navigation.flatMap((group) => group.pages);
 function App() {
   const [session, setSession] = useState(null),
     [loading, setLoading] = useState(true),
     [data, setData] = useState(emptyState()),
     [version, setVersion] = useState(0),
-    [page, setPage] = useState("dashboard"),
-    [journalId, setJournalId] = useState(null),
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
     [modal, setModal] = useState(null),
     [busy, setBusy] = useState(false),
-    [filter, setFilter] = useState({
-      from: "",
-      to: today(),
-      centerId: "",
-      accountId: "",
-      search: "",
-    }),
     [side, setSide] = useState(false),
     [printEntries, setPrintEntries] = useState([]);
+  const { route, navigate, setFilter, back, current } = usePageHistory(pages);
+  const { page, journalId, filter } = route;
+  const navPage = ["journal", "entry-new"].includes(page) ? "entries" : page;
+  const [compact, setCompact] = useState(
+    () => localStorage.getItem("ghc-compact-nav") === "1",
+  );
+  const [desktop, setDesktop] = useState(
+    () => window.matchMedia("(min-width: 761px)").matches,
+  );
+  const [closedGroups, setClosedGroups] = useState({});
+  const rail = desktop && compact;
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 761px)");
+    const resize = () => setDesktop(query.matches);
+    query.addEventListener("change", resize);
+    return () => query.removeEventListener("change", resize);
+  }, []);
+  function toggleRail() {
+    localStorage.setItem("ghc-compact-nav", compact ? "0" : "1");
+    setCompact(!compact);
+  }
   const [journalSort, setJournalSort] = useState({
     field: "date",
     direction: "desc",
@@ -157,8 +192,18 @@ function App() {
   useOverlayFocus(Boolean(modal), dialogRef);
   useOverlayFocus(side && !modal, sidebarRef);
   useEffect(() => {
+    setSide(false);
+    setModal(null);
+    setError("");
+    const group = navigation.find((section) =>
+      section.pages.some(([id]) => id === navPage),
+    );
+    if (group)
+      setClosedGroups((previous) =>
+        previous[group.id] ? { ...previous, [group.id]: false } : previous,
+      );
     window.scrollTo({ top: 0, behavior: "instant" });
-  }, [page, journalId]);
+  }, [page, journalId, navPage]);
   useEffect(() => {
     if (!side) return;
     const close = (event) => {
@@ -308,24 +353,15 @@ function App() {
       });
       setData(restored.data);
       setVersion(restored.version);
-      setJournalId(null);
       setToast("تم استرجاع النسخة الاحتياطية");
     } finally {
       setBusy(false);
     }
   }
   function openCopy(entry) {
-    const copy = copyJournal(entry, today());
-    setModal({
-      kind: "entry",
-      value: {
-        ...copy,
-        lines: copy.lines.map((l) => ({
-          ...l,
-          debit: l.debit ? String(l.debit / 100) : "",
-          credit: l.credit ? String(l.credit / 100) : "",
-        })),
-      },
+    navigate("entry-new", {
+      sourceId: entry.id,
+      sourceType: entry.name ? "template" : "journal",
     });
   }
   function openTemplate(entry) {
@@ -347,51 +383,32 @@ function App() {
   const name = (id) => data.accounts.find((a) => a.id === id)?.name || "—";
   const center = (id) => data.centers.find((a) => a.id === id)?.name || "—";
   function nav(id) {
-    setPage(id);
+    navigate(id);
     setSide(false);
-    setFilter(
-      id === "entries"
-        ? { ...emptyJournalFilter }
-        : { from: "", to: today(), centerId: "", accountId: "", search: "" },
-    );
   }
   function openAccountLedger(accountId) {
     if (!data.accounts.some((a) => a.id === accountId)) return;
-    setPage("ledger");
-    setSide(false);
-    setError("");
-    setFilter({ from: "", to: "", accountId, centerId: "", search: "" });
+    navigate("ledger", {
+      filter: { from: "", to: "", accountId, centerId: "", search: "" },
+    });
   }
-  function openJournal(e) {
-    setJournalId(e.id);
-    setPage("journal");
-    setError("");
+  function openJournal(entry) {
+    navigate("journal", { journalId: entry.id });
   }
-  function editJournal(e) {
-    action(async () => {
-      let current = e;
-      if (e.status === "posted") {
-        if (
-          !confirm(
-            "سيُحوّل القيد إلى مسودة ويُستبعد مؤقتًا من الحسابات حتى ترحيله مرة أخرى. متابعة؟",
-          )
-        )
-          return;
-        const next = changeJournalState(data, e.id, "draft");
-        await persist(next);
-        current = allJournals(next).find((x) => x.id === e.id);
-      }
-      setModal({
-        kind: "entry",
-        value: {
-          ...current,
-          lines: current.lines.map((l) => ({
-            ...l,
-            debit: l.debit ? (l.debit / 100).toFixed(2) : "",
-            credit: l.credit ? (l.credit / 100).toFixed(2) : "",
-          })),
-        },
-      });
+  function editJournal(entry) {
+    setError("");
+    setModal({
+      kind: "entry",
+      original: entry,
+      originalDocuments: data.entryDocuments?.[entry.id],
+      value: {
+        ...entry,
+        lines: entry.lines.map((line) => ({
+          ...line,
+          debit: line.debit ? (line.debit / 100).toFixed(2) : "",
+          credit: line.credit ? (line.credit / 100).toFixed(2) : "",
+        })),
+      },
     });
   }
   async function cleanupJournalFiles(next, files) {
@@ -508,17 +525,44 @@ function App() {
       }),
     );
   }
-  function newEntry(accountId = "") {
-    if (typeof accountId !== "string") accountId = "";
-    setModal({
-      kind: "entry",
-      value: {
-        id: crypto.randomUUID(),
-        date: today(),
-        description: "",
-        attachments: [],
-        lines: [{ ...blankLine(), accountId }, blankLine()],
+  async function saveEntry(entry, files, post, onSaved, editPosted = false) {
+    if (post) validateEntry(entry, data.accounts, data.centers);
+    else validateDraft(entry, data.accounts, data.centers);
+    const result = await saveJournalAttachments(
+      data,
+      entry,
+      files,
+      { post, editPosted },
+      {
+        upload,
+        save: persist,
+        read: readData,
+        recover: (snapshot) => {
+          setData(snapshot.data);
+          setVersion(snapshot.version);
+        },
+        remove: async (paths) => {
+          if (!cloud) return;
+          const { error } = await client.storage
+            .from("attachments")
+            .remove(paths);
+          if (error) throw error;
+        },
       },
+    );
+    onSaved();
+    setToast(
+      editPosted
+        ? "تم حفظ تعديلات القيد"
+        : post
+          ? "تم حفظ وترحيل القيد"
+          : "تم حفظ المسودة — لا تؤثر في الحسابات",
+    );
+    if (result.cleanupWarning) setError(result.cleanupWarning);
+  }
+  function newEntry(accountId = "") {
+    navigate("entry-new", {
+      accountId: typeof accountId === "string" ? accountId : "",
     });
   }
   function addChartAccount(parent) {
@@ -559,6 +603,25 @@ function App() {
       }),
     [data, filter.from, filter.to, filter.accountId, filter.centerId],
   );
+  const incomeRows = useMemo(() => {
+    if (page !== "income") return [];
+    const parents = new Set(data.accounts.map((account) => account.parentId));
+    return rows.filter(
+      (row) =>
+        !row.isGroup && !parents.has(row.id) && (!filter.hideZero || row.debit !== row.credit),
+    );
+  }, [page, rows, filter.hideZero, data.accounts]);
+  const dashboardTotals = useMemo(() => {
+    let revenue = 0,
+      expense = 0;
+    if (page === "dashboard") {
+      for (const row of rows) {
+        if (row.type === "revenue") revenue += row.credit - row.debit;
+        if (row.type === "expense") expense += row.debit - row.credit;
+      }
+    }
+    return { revenue, expense };
+  }, [page, rows]);
   const visibleEntries = useMemo(
     () =>
       filterJournals(
@@ -614,6 +677,45 @@ function App() {
             .map((d) => d.url)
             .join("\n"),
         ]);
+      } else if (page === "income") {
+        headers = ["كود الحساب", "الحساب / البيان", "القيمة (SAR)"];
+        values = [];
+        for (const type of ["revenue", "expense"]) {
+          values.push(["", types[type], ""]);
+          for (const r of incomeRows.filter((row) => row.type === type))
+            values.push([
+              r.code,
+              r.name,
+              (type === "revenue" ? r.credit - r.debit : r.debit - r.credit) /
+                100,
+            ]);
+          values.push([
+            "",
+            "إجمالي " + types[type],
+            rows
+              .filter((r) => r.type === type)
+              .reduce(
+                (s, r) =>
+                  s +
+                  (type === "revenue"
+                    ? r.credit - r.debit
+                    : r.debit - r.credit),
+                0,
+              ) / 100,
+          ]);
+        }
+        values.push([
+          "",
+          "صافي الربح / الخسارة",
+          rows.reduce(
+            (s, r) =>
+              s +
+              (["revenue", "expense"].includes(r.type)
+                ? r.credit - r.debit
+                : 0),
+            0,
+          ) / 100,
+        ]);
       } else {
         headers = [
           "الكود",
@@ -666,6 +768,17 @@ function App() {
       });
     });
   }
+  const copySource =
+    route.sourceType === "template"
+      ? data.journalTemplates?.find(
+          (template) => template.id === route.sourceId,
+        )
+      : allEntries.find((entry) => entry.id === route.sourceId);
+  const section = navigation.find((group) =>
+    group.pages.some(([id]) => id === navPage),
+  );
+  const currentPage = pages.find(([id]) => id === navPage);
+  const PageIcon = currentPage?.[2] || BookOpen;
   if (loading)
     return (
       <div className="loading" role="status">
@@ -714,23 +827,24 @@ function App() {
     <div
       className={
         "app " +
+        (rail ? "nav-compact " : "") +
         (isAdmin ? "admin " : "accountant ") +
         (["entries", "journal"].includes(page) ? "journal-workspace" : "")
       }
     >
-      {side && (
-        <button
-          className="sidebar-overlay"
-          aria-label="إغلاق القائمة"
-          tabIndex={-1}
-          onClick={() => setSide(false)}
-        />
-      )}
+      <button
+        className={"sidebar-overlay" + (side ? " is-visible" : "")}
+        aria-hidden={!side}
+        inert={!side}
+        aria-label="إغلاق القائمة"
+        tabIndex={-1}
+        onClick={() => setSide(false)}
+      />
       <aside
         id="main-sidebar"
         ref={sidebarRef}
         className={side ? "open" : ""}
-        inert={modal ? true : undefined}
+        inert={Boolean(modal) || (!desktop && !side)}
       >
         <button
           className="icon sidebar-close"
@@ -745,49 +859,89 @@ function App() {
           onClick={() => nav("dashboard")}
         >
           <BrandLogo className="sidebar-logo" />
+          <span className="brand-title">
+            GHC Academy<small>الإدارة المالية</small>
+          </span>
         </button>
-        <p className="nav-label">القائمة الرئيسية</p>
-        <nav>
-          {pages
-            .filter(([id]) => id !== "devices" || (isAdmin && cloud))
-            .map(([id, label, Icon], i) => (
-              <React.Fragment key={id}>
-                {id === "finance" && <p className="nav-label">المالية</p>}
-                {id === "templates" && <p className="nav-label">القوالب</p>}
-                {id === "ledger" && (
-                  <p className="nav-label">التقارير المالية</p>
-                )}
-                {id === "backup" && <p className="nav-label">إدارة البيانات</p>}
+        <nav aria-label="التنقل الرئيسي">
+          {navigation.map((group) => {
+            const expanded = rail || !closedGroups[group.id];
+            return (
+              <div className="nav-group" key={group.id}>
                 <button
-                  className={
-                    page === id || (page === "journal" && id === "entries")
-                      ? "active"
-                      : ""
+                  className="group-toggle"
+                  aria-expanded={expanded}
+                  aria-controls={"nav-" + group.id}
+                  onClick={() =>
+                    setClosedGroups((previous) => ({
+                      ...previous,
+                      [group.id]: !previous[group.id],
+                    }))
                   }
-                  aria-current={
-                    page === id || (page === "journal" && id === "entries")
-                      ? "page"
-                      : undefined
-                  }
-                  onClick={() => nav(id)}
                 >
-                  <Icon size={19} />
-                  {label}
-                  {page === id && <ChevronLeft size={15} />}
+                  {group.label}
+                  <ChevronDown size={15} aria-hidden="true" />
                 </button>
-              </React.Fragment>
-            ))}
+                <div
+                  className={"group-content" + (expanded ? " expanded" : "")}
+                  id={"nav-" + group.id}
+                  inert={!expanded}
+                  aria-hidden={!expanded}
+                >
+                  <div className="group-inner">
+                    {group.pages
+                      .filter(([id]) => id !== "devices" || (isAdmin && cloud))
+                      .map(([id, label, Icon]) => {
+                        const active = navPage === id;
+                        return (
+                          <button
+                            key={id}
+                            className={"nav-item" + (active ? " active" : "")}
+                            aria-current={active ? "page" : undefined}
+                            aria-label={label}
+                            title={rail ? label : undefined}
+                            onClick={() => nav(id)}
+                          >
+                            <Icon size={19} aria-hidden="true" />
+                            <span>{label}</span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </nav>
         <div className="sidebar-bottom">
-          <button className="backup-button" disabled={busy} onClick={backup}>
+          <button
+            className="backup-button"
+            aria-label="تنزيل نسخة احتياطية"
+            title="تنزيل نسخة احتياطية"
+            disabled={busy}
+            onClick={backup}
+          >
             <Download size={16} />
-            تنزيل نسخة احتياطية
+            <span>تنزيل نسخة احتياطية</span>
           </button>
         </div>
       </aside>
       <div className="main" inert={modal || side ? true : undefined}>
         <header>
           <div className="breadcrumb">
+            <button
+              className="icon desktop-toggle"
+              onClick={toggleRail}
+              aria-controls="main-sidebar"
+              title={rail ? "توسيع القائمة الجانبية" : "طي القائمة الجانبية"}
+              aria-expanded={!rail}
+            >
+              {rail ? (
+                <PanelRightOpen size={20} />
+              ) : (
+                <PanelRightClose size={20} />
+              )}
+            </button>
             <button
               className="icon mobile"
               aria-label="فتح قائمة التنقل"
@@ -801,12 +955,14 @@ function App() {
             <strong>
               {page === "journal"
                 ? "قيد يومية"
-                : pages.find((p) => p[0] === page)?.[1]}
+                : page === "entry-new"
+                  ? "إضافة قيد يومي"
+                  : currentPage?.[1]}
             </strong>
           </div>
           <div className="profile">
             {!cloud && <span className="mode demo">وضع تجريبي محلي</span>}
-            <span className="avatar">G</span>
+            <span className="avatar" aria-hidden="true">G</span>
             <span>
               GHC Academy<small>{isAdmin ? "أدمن" : "محاسب"}</small>
             </span>
@@ -835,7 +991,12 @@ function App() {
             </button>
           </div>
         </header>
-        <main className="page-content" key={page}>
+        <main
+          className="page-content"
+          data-page={page}
+          data-section={section?.id}
+          key={page}
+        >
           {![
             "ledger",
             "trial",
@@ -856,15 +1017,7 @@ function App() {
           )}
           {cloud && version > 0 && data.journalWorkflowVersion !== 2 && (
             <div className="error">
-              تحديث قاعدة البيانات مطلوب لتفعيل المسودات والحذف وتصفير القيود
-              القديمة.{" "}
-              <a
-                href="https://github.com/mostafaelramady05/Ghaith/blob/main/supabase/migrations/002_journal_workflow.sql"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                ملف التحديث
-              </a>
+              إعداد قاعدة بيانات GHC Academy غير مكتمل. راجع مسؤول النظام قبل حفظ القيود.
             </div>
           )}
           {error && (
@@ -883,45 +1036,50 @@ function App() {
           )}
           {page !== "journal" && (
             <div className="page-heading">
-              <div>
-                <div className="eyebrow">
-                  GHC Academy /{" "}
-                  {page === "dashboard"
-                    ? "لوحة التحكم"
-                    : ["ledger", "trial", "income"].includes(page)
-                      ? "التقارير المالية"
-                      : "الحسابات العامة"}
-                </div>
-                <h1>
-                  {page === "journal"
-                    ? "قيد يومية"
-                    : pages.find((p) => p[0] === page)?.[1]}
-                </h1>
-                <p>
-                  {
+              <div className="page-identity">
+                <span className="page-emblem" aria-hidden="true">
+                  <PageIcon size={24} />
+                </span>
+                <div>
+                  <div className="eyebrow">{section?.label}</div>
+                  <h1>
+                    {page === "entry-new" ? "إضافة قيد يومي" : currentPage?.[1]}
+                  </h1>
+                  <p>
                     {
-                      dashboard: "كل ما تحتاجه لمتابعة حسابات نشاطك التعليمي.",
-                      entries:
-                        "إدارة وتنظيم جميع الحركات المحاسبية في مكان واحد.",
-                      accounts: "نظّم حساباتك المالية في شجرة واضحة ومرنة.",
-                      centers: "تابع إيرادات ومصروفات كل دورة أو مجموعة.",
-                      finance:
-                        "حساباتك البنكية وكشوفها الأصلية وحركاتها في GHC Academy.",
-                      templates: "قوالب جاهزة للاستخدام في القيود المتكررة.",
-                      comparison: "قارن إيراداتك ومصروفاتك بين شهرين.",
-                      balance:
-                        "الأصول والالتزامات وحقوق الملكية حتى تاريخ محدد.",
-                      backup: "تنزيل نسخة من بياناتك أو استرجاع نسخة سابقة.",
-                      ledger: "تفاصيل حركة الحساب والرصيد خلال الفترة المحددة.",
-                      trial: "مراجعة أرصدة الحسابات وحركاتها المدينة والدائنة.",
-                      income: "متابعة الإيرادات والمصروفات وصافي نتائج النشاط.",
-                      devices:
-                        "متابعة الحسابات والأجهزة وإنهاء الجلسات غير المرغوبة.",
-                      audit:
-                        "سجل العمليات ووقت تنفيذها والحساب الذي نفّذها.",
-                    }[page]
-                  }
-                </p>
+                      {
+                        dashboard: new Intl.DateTimeFormat("ar-EG", {
+                          weekday: "long",
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                        }).format(new Date()),
+                        "entry-new": "",
+                        entries: `${allEntries.filter((e) => e.status === "posted").length} قيد مرحّل · ${allEntries.filter((e) => e.status === "draft").length} مسودة`,
+                        accounts: "نظّم حساباتك المالية في شجرة واضحة ومرنة.",
+                        centers: "تابع إيرادات ومصروفات كل دورة أو مجموعة.",
+                        finance:
+                          "حساباتك البنكية وكشوفها الأصلية وحركاتها في GHC Academy.",
+                        templates: "قوالب جاهزة للاستخدام في القيود المتكررة.",
+                        comparison: "قارن إيراداتك ومصروفاتك بين شهرين.",
+                        balance:
+                          "الأصول والالتزامات وحقوق الملكية حتى تاريخ محدد.",
+                        backup: "تنزيل نسخة من بياناتك أو استرجاع نسخة سابقة.",
+                        ledger:
+                          "تفاصيل حركة الحساب والرصيد خلال الفترة المحددة.",
+                        trial:
+                          "مراجعة أرصدة الحسابات وحركاتها المدينة والدائنة.",
+                        monthlyIncome:
+                          "مقارنة الإيرادات والمصروفات وصافي الربح شهرًا بشهر.",
+                        income:
+                          "متابعة الإيرادات والمصروفات وصافي نتائج النشاط.",
+                        devices:
+                          "متابعة الحسابات والأجهزة وإنهاء الجلسات غير المرغوبة.",
+                        audit: "سجل العمليات ووقت تنفيذها والحساب الذي نفّذها.",
+                      }[page]
+                    }
+                  </p>
+                </div>
               </div>
               <div
                 className={
@@ -934,7 +1092,7 @@ function App() {
                     "templates",
                     "balance",
                     "comparison",
-                    "income",
+                    "monthlyIncome",
                     "devices",
                     "backup",
                   ].includes(page)
@@ -942,7 +1100,11 @@ function App() {
                     : "")
                 }
               >
-                {["dashboard", "entries"].includes(page) ? (
+                {page === "entry-new" ? (
+                  <button onClick={back} disabled={busy}>
+                    رجوع
+                  </button>
+                ) : ["dashboard", "entries"].includes(page) ? (
                   <button className="primary" onClick={newEntry}>
                     <Plus size={18} />
                     إضافة قيد يومي
@@ -981,14 +1143,40 @@ function App() {
               </div>
             </div>
           )}
-          {page === "journal" && currentJournal ? (
+          {page === "entry-new" ? (
+            route.sourceId && !copySource ? (
+              <p role="status">تعذّر عرض القيد أو القالب المطلوب.</p>
+            ) : (
+              <NewEntryPage
+                accountId={route.accountId}
+                source={copySource}
+                data={data}
+                busy={busy}
+                onSave={(entry, files, post) =>
+                  action(() =>
+                    saveEntry(entry, files, post, () => {
+                      if (current.current !== route) return;
+                      navigate("journal", { journalId: entry.id }, true);
+                      if (route.hasPrevious) back();
+                    }),
+                  )
+                }
+              />
+            )
+          ) : page === "journal" && !currentJournal ? (
+            <section className="card">
+              <h1>تفاصيل القيد</h1>
+              <p role="status">القيد غير متاح حاليًا.</p>
+              <button onClick={back}>رجوع</button>
+            </section>
+          ) : page === "journal" ? (
             <JournalDetail
               activityClient={cloud ? client : null}
               activityVersion={version}
               canDelete={isAdmin}
               entry={currentJournal}
               data={data}
-              onBack={() => nav("entries")}
+              onBack={back}
               onEdit={editJournal}
               onState={journalAction}
               onAccountOpen={openAccountLedger}
@@ -1013,6 +1201,8 @@ function App() {
             />
           ) : page === "accounts" ? (
             <ChartOfAccounts
+              filter={filter}
+              setFilter={setFilter}
               data={data}
               busy={busy}
               onAdd={addChartAccount}
@@ -1088,134 +1278,132 @@ function App() {
             />
           ) : page === "dashboard" ? (
             <>
-              <div className="stats">
-                {[
-                  [
-                    "إجمالي الإيرادات",
-                    rows
-                      .filter((r) => r.type === "revenue")
-                      .reduce((s, r) => s + r.credit - r.debit, 0),
-                    TrendingUp,
-                    "green",
-                  ],
-                  [
-                    "إجمالي المصروفات",
-                    rows
-                      .filter((r) => r.type === "expense")
-                      .reduce((s, r) => s + r.debit - r.credit, 0),
-                    TrendingDown,
-                    "orange",
-                  ],
-                  [
-                    "صافي الدخل",
-                    rows.reduce(
-                      (s, r) =>
-                        s +
-                        (r.type === "revenue"
-                          ? r.credit - r.debit
-                          : r.type === "expense"
-                            ? r.credit - r.debit
-                            : 0),
-                      0,
-                    ),
-                    Wallet,
-                    "blue",
-                  ],
-                  [
-                    "عدد القيود اليومية",
-                    allEntries.filter((e) => e.status === "posted").length,
-                    BookOpen,
-                    "purple",
-                  ],
-                ].map(([label, value, Icon, color], i) => (
-                  <div className="stat" key={label}>
-                    <div className="stat-top">
-                      {label}
-                      <span className={"stat-icon " + color}>
-                        <Icon size={20} />
-                      </span>
-                    </div>
-                    <strong>
-                      {i === 3 ? value : money(value)}{" "}
-                      {i !== 3 && <small>ر.س</small>}
-                    </strong>
-                    <span className="stat-caption">
-                      {i === 3 ? "قيود مسجلة في النظام" : "حتى " + today()}
-                    </span>
+              <section
+                className="financial-overview"
+                aria-label="الملخص المالي"
+              >
+                <div className="net-summary">
+                  <div className="net-label">
+                    <Wallet size={19} /> صافي الدخل
                   </div>
-                ))}
-              </div>
-              <div className="dashboard-grid">
-                <section className="card">
-                  <div className="card-title">
-                    <h2>أحدث القيود اليومية</h2>
-                    <button className="link" onClick={() => nav("entries")}>
-                      عرض الكل <ChevronLeft size={14} />
-                    </button>
-                  </div>
-                  <EntryTable
-                    documents={data.entryDocuments}
-                    accounts={data.accounts}
-                    onAccountOpen={openAccountLedger}
-                    entries={visibleEntries.slice(0, 5)}
-                    open={openJournal}
-                  />
-                </section>
-                <section className="card quick">
-                  <div className="card-title">
-                    <h2>الوصول السريع</h2>
-                  </div>
+                  <strong>
+                    <bdi>
+                      {money(dashboardTotals.revenue - dashboardTotals.expense)}
+                    </bdi>{" "}
+                    <small>ر.س</small>
+                  </strong>
+                  <span>حتى {today()}</span>
+                </div>
+                <dl className="summary-metrics">
                   {[
                     [
-                      "entry",
-                      "إضافة قيد يومي",
-                      "سجّل حركة مالية جديدة",
-                      BookOpen,
+                      "إجمالي الإيرادات",
+                      money(dashboardTotals.revenue),
+                      TrendingUp,
+                      "green",
                     ],
-                    ["trial", "ميزان المراجعة", "راجع أرصدة حساباتك", Scale],
-                    ["income", "قائمة الدخل", "تابع نتائج نشاطك", TrendingUp],
-                  ].map(([id, title, sub, Icon]) => (
-                    <button
-                      key={id}
-                      onClick={() => (id === "entry" ? newEntry() : nav(id))}
-                    >
-                      <span className="quick-icon">
-                        <Icon size={20} />
-                      </span>
-                      <span>
-                        {title}
-                        <small>{sub}</small>
-                      </span>
-                      <ChevronLeft size={16} />
-                    </button>
+                    [
+                      "إجمالي المصروفات",
+                      money(dashboardTotals.expense),
+                      TrendingDown,
+                      "orange",
+                    ],
+                    [
+                      "القيود المرحّلة",
+                      allEntries.filter((e) => e.status === "posted").length,
+                      BookOpen,
+                      "purple",
+                    ],
+                  ].map(([label, value, Icon, color]) => (
+                    <div key={label}>
+                      <dt>
+                        <span className={"metric-icon " + color}>
+                          <Icon size={18} />
+                        </span>
+                        {label}
+                      </dt>
+                      <dd>
+                        <bdi>{value}</bdi>
+                        {color !== "purple" && <small> ر.س</small>}
+                      </dd>
+                    </div>
                   ))}
-                </section>
-              </div>
-              <div className="info-card">
-                <span className="info-icon">
-                  <CheckCircle2 />
-                </span>
-                <div>
-                  <h3>متابعة المسودات</h3>
-                  <p>
-                    {allEntries.filter((e) => e.status === "draft").length
-                      ? `لديك ${allEntries.filter((e) => e.status === "draft").length} مسودة جاهزة للمراجعة قبل الترحيل.`
-                      : "لا توجد مسودات معلّقة للمراجعة حاليًا."}
-                  </p>
+                </dl>
+              </section>
+              <div className="dashboard-grid">
+                <DashboardTrend data={data} />
+                <div className="dashboard-tools">
+                  <section className="card quick">
+                    <div className="card-title">
+                      <h2>الوصول السريع</h2>
+                    </div>
+                    {[
+                      [
+                        "entry",
+                        "إضافة قيد يومي",
+                        "سجّل حركة مالية جديدة",
+                        BookOpen,
+                      ],
+                      ["trial", "ميزان المراجعة", "راجع أرصدة حساباتك", Scale],
+                      ["income", "قائمة الدخل", "تابع نتائج نشاطك", TrendingUp],
+                    ].map(([id, title, sub, Icon]) => (
+                      <button
+                        key={id}
+                        onClick={() => (id === "entry" ? newEntry() : nav(id))}
+                      >
+                        <span className="quick-icon">
+                          <Icon size={20} />
+                        </span>
+                        <span>
+                          {title}
+                          <small>{sub}</small>
+                        </span>
+                        <ChevronLeft size={16} />
+                      </button>
+                    ))}
+                  </section>
+                  <div className="info-card">
+                    <span className="info-icon">
+                      <CheckCircle2 />
+                    </span>
+                    <div>
+                      <h3>متابعة المسودات</h3>
+                      <p>
+                        {allEntries.filter((e) => e.status === "draft").length
+                          ? `لديك ${allEntries.filter((e) => e.status === "draft").length} مسودة جاهزة للمراجعة قبل الترحيل.`
+                          : "لا توجد مسودات معلّقة للمراجعة حاليًا."}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        nav("entries");
+                        setFilter({ ...emptyJournalFilter, status: "draft" });
+                      }}
+                    >
+                      مراجعة المسودات <ChevronLeft size={16} />
+                    </button>
+                  </div>
                 </div>
-                <button
-                  onClick={() => {
-                    nav("entries");
-                    setFilter({ ...emptyJournalFilter, status: "draft" });
-                  }}
-                >
-                  مراجعة المسودات <ChevronLeft size={16} />
-                </button>
               </div>
+              <section className="card">
+                <div className="card-title">
+                  <h2>أحدث القيود اليومية</h2>
+                  <button className="link" onClick={() => nav("entries")}>
+                    عرض الكل <ChevronLeft size={14} />
+                  </button>
+                </div>
+                <EntryTable
+                  documents={data.entryDocuments}
+                  accounts={data.accounts}
+                  onAccountOpen={openAccountLedger}
+                  entries={visibleEntries.slice(0, 5)}
+                  open={openJournal}
+                />
+              </section>
             </>
           ) : (
             <>
-              {page === "trial" && (
+              {["trial", "income"].includes(page) && (
                 <section className="card filters">
                   <div className="filter-title">
                     <Search size={17} />
@@ -1255,19 +1443,15 @@ function App() {
                       />
                     </Field>
                     <Field label="مركز التكلفة">
-                      <select
+                      <SearchSelect
+                        label="مركز التكلفة"
+                        items={data.centers}
                         value={filter.centerId}
-                        onChange={(e) =>
-                          setFilter({ ...filter, centerId: e.target.value })
+                        onChange={(centerId) =>
+                          setFilter({ ...filter, centerId })
                         }
-                      >
-                        <option value="">جميع مراكز التكلفة</option>
-                        {data.centers.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
+                        emptyLabel="جميع مراكز التكلفة"
+                      />
                     </Field>
                     {page === "entries" ? (
                       <Field label="بحث في القيود">
@@ -1281,33 +1465,27 @@ function App() {
                       </Field>
                     ) : page !== "income" ? (
                       <Field label="الحساب">
-                        <select
+                        <SearchSelect
+                          label="الحساب"
+                          items={data.accounts}
                           value={filter.accountId}
-                          onChange={(e) =>
-                            setFilter({
-                              ...filter,
-                              accountId: e.target.value,
-                            })
+                          onChange={(accountId) =>
+                            setFilter({ ...filter, accountId })
                           }
-                        >
-                          <option value="">
-                            {page === "ledger"
-                              ? "اختر الحساب"
-                              : "جميع الحسابات"}
-                          </option>
-                          {data.accounts.map((a) => (
-                            <option key={a.id} value={a.id}>
-                              {a.code} — {a.name}
-                            </option>
-                          ))}
-                        </select>
+                          emptyLabel="جميع الحسابات"
+                        />
                       </Field>
                     ) : (
-                      <Field label="عرض الحسابات">
-                        <span className="field-static">
-                          الإيرادات والمصروفات
-                        </span>
-                      </Field>
+                      <label className="income-check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(filter.hideZero)}
+                          onChange={(e) =>
+                            setFilter({ ...filter, hideZero: e.target.checked })
+                          }
+                        />
+                        إخفاء الحسابات الصفرية
+                      </label>
                     )}
                   </div>
                 </section>
@@ -1393,40 +1571,14 @@ function App() {
                       {allEntries.filter((e) => e.status === "draft").length})
                     </span>
                   </div>
-                  <JournalSort sort={journalSort} onChange={setJournalSort} />
                   <JournalFilters
                     filter={filter}
                     setFilter={setFilter}
                     data={data}
                   />
-                  {isAdmin && (
-                    <div className="journal-reset">
-                      <button
-                        className="danger"
-                        disabled={busy}
-                        onClick={() =>
-                          action(async () => {
-                            if (
-                              !confirm(
-                                "حذف جميع القيود والمسودات نهائيًا والبدء من الصفر؟ ستبقى شجرة الحسابات ومراكز التكلفة.",
-                              )
-                            )
-                              return;
-                            const next = resetJournals(data);
-                            await persist(next);
-                            await cleanupJournalFiles(
-                              next,
-                              allEntries.flatMap((e) => e.attachments || []),
-                            );
-                            setToast("تم حذف جميع القيود والمسودات");
-                          })
-                        }
-                      >
-                        حذف جميع القيود والبدء من جديد
-                      </button>
-                    </div>
-                  )}
                   <JournalList
+                    sort={journalSort}
+                    onSortChange={setJournalSort}
                     canDelete={isAdmin}
                     selectionKey={JSON.stringify(filter)}
                     onBulkAction={bulkJournalAction}
@@ -1623,6 +1775,72 @@ function App() {
                 </section>
               )}
               {page === "income" && (
+                <section className="card">
+                  <ReportTitle title="قائمة الدخل" filter={filter} />
+                  {["revenue", "expense"].map((type) => (
+                    <div key={type}>
+                      <h3 className="report-section">{types[type]}</h3>
+                      <table className="income-period-table">
+                        <tbody>
+                          {incomeRows
+                            .filter((r) => r.type === type)
+                            .map((r) => (
+                              <tr key={r.id}>
+                                <td>
+                                  {r.code} · {r.name}
+                                </td>
+                                <td className="numeric">
+                                  {money(
+                                    type === "revenue"
+                                      ? r.credit - r.debit
+                                      : r.debit - r.credit,
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                        <tfoot>
+                          <tr>
+                            <td>إجمالي {types[type]}</td>
+                            <td className="numeric">
+                              {money(
+                                rows
+                                  .filter((r) => r.type === type)
+                                  .reduce(
+                                    (s, r) =>
+                                      s +
+                                      (type === "revenue"
+                                        ? r.credit - r.debit
+                                        : r.debit - r.credit),
+                                    0,
+                                  ),
+                              )}{" "}
+                              ر.س
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  ))}
+                  <div className="net-income">
+                    <strong>صافي الربح / الخسارة</strong>
+                    <strong dir="ltr">
+                      {money(
+                        rows.reduce(
+                          (s, r) =>
+                            s +
+                            (["revenue", "expense"].includes(r.type)
+                              ? r.credit - r.debit
+                              : 0),
+                          0,
+                        ),
+                      )}{" "}
+                      SAR
+                    </strong>
+                  </div>
+                </section>
+              )}
+              {page === "monthlyIncome" && (
                 <IncomeStatement
                   data={data}
                   onAccountOpen={openAccountLedger}
@@ -1703,6 +1921,7 @@ function App() {
             ) : ["entry", "view", "template"].includes(modal.kind) ? (
               <EntryForm
                 entry={modal.value}
+                editingPosted={modal.original?.status === "posted"}
                 data={data}
                 readOnly={modal.kind === "view"}
                 asTemplate={modal.kind === "template"}
@@ -1749,37 +1968,24 @@ function App() {
                       setToast("تم حفظ القالب");
                       return;
                     }
-                    if (post) validateEntry(entry, data.accounts, data.centers);
-                    else validateDraft(entry, data.accounts, data.centers);
-                    const result = await saveJournalAttachments(
-                      data,
+                    if (
+                      modal.original &&
+                      (JSON.stringify(
+                        allEntries.find((item) => item.id === entry.id),
+                      ) !== JSON.stringify(modal.original) ||
+                        JSON.stringify(data.entryDocuments?.[entry.id]) !==
+                          JSON.stringify(modal.originalDocuments))
+                    )
+                      throw Error(
+                        "تغيّر القيد أثناء فتحه. أغلق التعديل وافتح القيد مرة أخرى.",
+                      );
+                    await saveEntry(
                       entry,
                       files,
-                      { post },
-                      {
-                        upload,
-                        save: persist,
-                        read: readData,
-                        recover: (snapshot) => {
-                          setData(snapshot.data);
-                          setVersion(snapshot.version);
-                        },
-                        remove: async (paths) => {
-                          if (!cloud) return;
-                          const { error } = await client.storage
-                            .from("attachments")
-                            .remove(paths);
-                          if (error) throw error;
-                        },
-                      },
+                      post,
+                      () => setModal(null),
+                      modal.original?.status === "posted",
                     );
-                    setModal(null);
-                    setToast(
-                      post
-                        ? "تم حفظ وترحيل القيد"
-                        : "تم حفظ المسودة — لا تؤثر في الحسابات",
-                    );
-                    if (result.cleanupWarning) setError(result.cleanupWarning);
                   })
                 }
               />
@@ -2081,27 +2287,23 @@ function MasterForm({ kind, initial, data, onSave, busy }) {
             kind === "account" ? "الحساب الرئيسي" : "المركز الرئيسي (اختياري)"
           }
         >
-          <select
-            value={v.parentId}
-            onChange={(e) => setV({ ...v, parentId: e.target.value })}
-          >
-            <option value="">بدون</option>
-            {list
-              .filter(
-                (a) =>
-                  !descendants(list, v.id).has(a.id) &&
-                  (kind !== "account" ||
-                    (a.type === v.type &&
-                      ![...data.entries, ...(data.draftEntries || [])].some(
-                        (e) => e.lines.some((l) => l.accountId === a.id),
-                      ))),
-              )
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.code} — {a.name}
-                </option>
-              ))}
-          </select>
+          <SearchSelect
+            label={
+              kind === "account" ? "الحساب الرئيسي" : "المركز الرئيسي (اختياري)"
+            }
+            items={list.filter(
+              (a) =>
+                !descendants(list, v.id).has(a.id) &&
+                (kind !== "account" ||
+                  (a.type === v.type &&
+                    ![...data.entries, ...(data.draftEntries || [])].some((e) =>
+                      e.lines.some((l) => l.accountId === a.id),
+                    ))),
+            )}
+            value={v.parentId || ""}
+            onChange={(parentId) => setV({ ...v, parentId })}
+            emptyLabel="بدون"
+          />
         </Field>
       </div>
       <div className="modal-footer">
@@ -2113,7 +2315,36 @@ function MasterForm({ kind, initial, data, onSave, busy }) {
     </form>
   );
 }
+function NewEntryPage({ accountId, source, ...props }) {
+  const [entry] = useState(() => {
+    if (source) {
+      const copy = copyJournal(source, today());
+      return {
+        ...copy,
+        lines: copy.lines.map((line) => ({
+          ...line,
+          debit: line.debit ? String(line.debit / 100) : "",
+          credit: line.credit ? String(line.credit / 100) : "",
+        })),
+      };
+    }
+    return {
+      id: crypto.randomUUID(),
+      date: today(),
+      description: "",
+      attachments: [],
+      lines: [{ ...blankLine(), accountId: accountId || "" }, blankLine()],
+    };
+  });
+  return (
+    <section className="card entry-workspace" aria-label="تسجيل القيد">
+      <EntryForm entry={entry} {...props} />
+    </section>
+  );
+}
+
 function EntryForm({
+  editingPosted = false,
   asTemplate = false,
   entry,
   data,
@@ -2135,6 +2366,13 @@ function EntryForm({
   const [rowKeys, setRowKeys] = useState(() =>
     entry.lines.map(() => crypto.randomUUID()),
   );
+  const originalLinks = entryDocuments(entry, savedDocuments);
+  const originalText = originalLinks.map((link) => link.url).join("\n");
+  const unchanged =
+    editingPosted &&
+    !files.length &&
+    linksText === originalText &&
+    JSON.stringify(v) === JSON.stringify(entry);
   const [orderNotice, setOrderNotice] = useState("");
   const rowNodes = useRef(new Map());
   function moveRow(from, to) {
@@ -2176,11 +2414,15 @@ function EntryForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        if (unchanged || busy) return;
         try {
           onSave(
             {
               ...v,
-              documentLinks: parseDocumentLinks(linksText),
+              documentLinks:
+                linksText === originalText
+                  ? originalLinks
+                  : parseDocumentLinks(linksText),
               lines: v.lines.map((l) => ({
                 ...l,
                 debit: cents(l.debit || "0"),
@@ -2188,13 +2430,41 @@ function EntryForm({
               })),
             },
             files,
-            e.nativeEvent.submitter?.value === "post",
+            editingPosted || e.nativeEvent.submitter?.value === "post",
           );
         } catch (e) {
           setErr(e.message);
         }
       }}
     >
+      {!readOnly && (
+        <div className="journal-save-bar">
+          <div className="entry-save-actions">
+            {!editingPosted && (
+              <button
+                type="submit"
+                name="outcome"
+                value="draft"
+                disabled={busy}
+              >
+                <Save size={17} />
+                {busy ? "جاري الحفظ…" : asTemplate ? "حفظ القالب" : "حفظ مسودة"}
+              </button>
+            )}
+            {!asTemplate && (
+              <button
+                type="submit"
+                name="outcome"
+                value="post"
+                className="primary"
+                disabled={busy || unchanged}
+              >
+                {editingPosted ? "حفظ التعديلات" : "حفظ وترحيل"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="form-body">
         {readOnly && entry.importKey && (
           <details className="import-details">
@@ -2213,17 +2483,18 @@ function EntryForm({
             ))}
           </details>
         )}
-        {(entry.importKey ||
-          entryDocuments(entry, savedDocuments).length > 0) && (
-          <DocumentsField
-            readOnly={readOnly}
-            links={entryDocuments(entry, savedDocuments)}
-            textValue={linksText}
-            onChange={setLinksText}
-            onSave={onSaveLinks}
-            busy={busy}
-          />
-        )}
+        {(readOnly || asTemplate) &&
+          (entry.importKey ||
+            entryDocuments(entry, savedDocuments).length > 0) && (
+            <DocumentsField
+              readOnly={readOnly}
+              links={entryDocuments(entry, savedDocuments)}
+              textValue={linksText}
+              onChange={setLinksText}
+              onSave={onSaveLinks}
+              busy={busy}
+            />
+          )}
         {asTemplate && (
           <Field label="اسم القالب">
             <input
@@ -2234,35 +2505,75 @@ function EntryForm({
             />
           </Field>
         )}
-        <div className="entry-top">
-          <Field label="تاريخ القيد">
-            <input
-              required
-              type="date"
-              value={v.date}
-              disabled={readOnly}
-              onChange={(e) => setV({ ...v, date: e.target.value })}
-            />
-          </Field>
-          <Field label="العملة">
-            <input disabled value="ريال سعودي · SAR" />
-          </Field>
-          <Field label="بيان القيد">
-            <input
-              required
-              placeholder="اكتب وصفًا للحركة المالية…"
-              value={v.description}
-              disabled={readOnly}
-              onChange={(e) => setV({ ...v, description: e.target.value })}
-            />
-          </Field>
+        <div className="entry-summary">
+          <div className="entry-top">
+            <Field label="تاريخ القيد">
+              <input
+                required
+                type="date"
+                value={v.date}
+                disabled={readOnly}
+                onChange={(e) => setV({ ...v, date: e.target.value })}
+              />
+            </Field>
+            <Field label="العملة">
+              <input disabled value="ريال سعودي · SAR" />
+            </Field>
+            <Field label="رقم القيد">
+              <span className="field-static">
+                {entry.number ||
+                  (entry.draftNumber
+                    ? "D-" + entry.draftNumber
+                    : "تلقائي عند الترحيل")}
+              </span>
+            </Field>
+          </div>
+          <div className="entry-description">
+            <Field label="بيان القيد">
+              <textarea
+                rows={2}
+                required
+                placeholder="اكتب وصفًا للحركة المالية…"
+                value={v.description}
+                disabled={readOnly}
+                onChange={(e) => setV({ ...v, description: e.target.value })}
+              />
+            </Field>
+            {!readOnly && !asTemplate ? (
+              <AttachmentEditor
+                linksText={linksText}
+                onLinksChange={setLinksText}
+                attachments={v.attachments || []}
+                original={entry.attachments || []}
+                files={files}
+                onAttachmentsChange={(attachments) =>
+                  setV((prev) => ({ ...prev, attachments }))
+                }
+                onFilesChange={setFiles}
+                busy={busy}
+              />
+            ) : (
+              <div className="attachments">
+                {v.attachments?.map((a) => (
+                  <button
+                    key={a.path}
+                    type="button"
+                    onClick={() =>
+                      openAttachment(a).catch((e) => setErr(e.message))
+                    }
+                  >
+                    <Paperclip size={16} />
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        {err && <div className="error">{err}</div>}
-        {!readOnly && (
-          <p className="entry-order-hint">
-            رتّب السطور بالأسهم، أو اضغط Alt مع سهم لأعلى أو لأسفل داخل السطر.
-            ينتقل الحساب والمبلغ ومركز التكلفة معًا.
-          </p>
+        {err && (
+          <div className="error" role="alert">
+            {err}
+          </div>
         )}
         <span className="order-announcement" role="status" aria-live="polite">
           {orderNotice}
@@ -2335,10 +2646,11 @@ function EntryForm({
                     </div>
                   </td>
                   <td>
-                    <AccountSelect
+                    <SearchSelect
                       label={"حساب السطر " + (i + 1)}
+                      placeholder="ابحث باسم الحساب أو الكود…"
                       disabled={readOnly}
-                      accounts={postingAccounts(data.accounts)}
+                      items={postingAccounts(data.accounts)}
                       value={l.accountId}
                       onChange={(id) => change(i, "accountId", id)}
                     />
@@ -2352,18 +2664,14 @@ function EntryForm({
                     />
                   </td>
                   <td>
-                    <select
-                      disabled={readOnly}
+                    <SearchSelect
+                      label={"مركز تكلفة السطر " + (i + 1)}
+                      items={data.centers}
                       value={l.centerId}
-                      onChange={(e) => change(i, "centerId", e.target.value)}
-                    >
-                      <option value="">بدون مركز</option>
-                      {data.centers.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(id) => change(i, "centerId", id)}
+                      emptyLabel="بدون مركز"
+                      disabled={readOnly}
+                    />
                   </td>
                   {["debit", "credit"].map((k) => (
                     <td key={k}>
@@ -2436,60 +2744,7 @@ function EntryForm({
               : `الفرق: ${money(Math.abs(d - c))} ر.س`}
           </span>
         </div>
-        {!readOnly && !asTemplate ? (
-          <AttachmentEditor
-            attachments={v.attachments || []}
-            original={entry.attachments || []}
-            files={files}
-            onAttachmentsChange={(attachments) =>
-              setV((prev) => ({ ...prev, attachments }))
-            }
-            onFilesChange={setFiles}
-            busy={busy}
-          />
-        ) : (
-          <div className="attachments">
-            {v.attachments?.map((a) => (
-              <button
-                key={a.path}
-                type="button"
-                onClick={() =>
-                  openAttachment(a).catch((e) => setErr(e.message))
-                }
-              >
-                <Paperclip size={16} />
-                {a.name}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
-      {!readOnly && (
-        <div className="modal-footer">
-          <span className="muted">
-            {asTemplate
-              ? "القالب لا يُنشئ حركة محاسبية"
-              : "المسودة لا تؤثر في الحسابات حتى ترحيلها"}
-          </span>
-          <div className="entry-save-actions">
-            <button type="submit" name="outcome" value="draft" disabled={busy}>
-              <Save size={17} />
-              {busy ? "جاري الحفظ…" : asTemplate ? "حفظ القالب" : "حفظ مسودة"}
-            </button>
-            {!asTemplate && (
-              <button
-                type="submit"
-                name="outcome"
-                value="post"
-                className="primary"
-                disabled={busy}
-              >
-                حفظ وترحيل
-              </button>
-            )}
-          </div>
-        </div>
-      )}
     </form>
   );
 }
@@ -2504,107 +2759,115 @@ function Login({ onDemo, onError, error }) {
     [notice, setNotice] = useState("");
   return (
     <div className="login">
-      <div className="login-card">
-        <BrandLogo className="login-logo" />
-        <h1>سجّل الدخول إلى حسابك</h1>
-        {error && (
-          <div className="error" role="alert">
-            {error}
+      <div className="login-card signin-card">
+        <div className="signin-identity">
+          <BrandLogo className="login-logo" />
+          <div>
+            <strong>GHC Academy</strong>
+            <span>نظام الإدارة المالية</span>
           </div>
-        )}
-        {notice && (
-          <div className="login-notice" role="status">
-            {notice}
-          </div>
-        )}
-        {cloud ? (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              onError("");
-              localStorage.setItem(REMEMBER_KEY, String(remember));
-              try {
-                const { error } = await client.auth.signInWithPassword({
-                  email: user.trim(),
-                  password,
-                });
-                if (error)
-                  onError("تعذر الدخول. تحقق من اسم المستخدم وكلمة المرور.");
-              } catch {
-                onError("تعذر الاتصال. حاول مرة أخرى.");
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <Field label="البريد الإلكتروني">
-              <input
-                type="email"
-                autoComplete="username"
-                required
-                placeholder="البريد الإلكتروني"
-                value={user}
-                onChange={(e) => setUser(e.target.value)}
-              />
-            </Field>
-            <div className="password-field">
-              <Field label="كلمة المرور">
+        </div>
+        <div className="signin-fields">
+          <h1>سجّل الدخول إلى حسابك</h1>
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          {notice && (
+            <div className="login-notice" role="status">
+              {notice}
+            </div>
+          )}
+          {cloud ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                onError("");
+                localStorage.setItem(REMEMBER_KEY, String(remember));
+                try {
+                  const { error } = await client.auth.signInWithPassword({
+                    email: user.trim(),
+                    password,
+                  });
+                  if (error)
+                    onError("تعذر الدخول. تحقق من البريد الإلكتروني وكلمة المرور.");
+                } catch {
+                  onError("تعذر الاتصال. حاول مرة أخرى.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <Field label="البريد الإلكتروني">
                 <input
-                  autoComplete="current-password"
-                  type={showPassword ? "text" : "password"}
+                  type="email"
+                  autoComplete="username"
                   required
-                  placeholder="كلمة المرور"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="البريد الإلكتروني"
+                  value={user}
+                  onChange={(e) => setUser(e.target.value)}
                 />
               </Field>
-              <button
-                className="password-toggle"
-                type="button"
-                aria-label={
-                  showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"
-                }
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              <div className="password-field">
+                <Field label="كلمة المرور">
+                  <input
+                    autoComplete="current-password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    placeholder="كلمة المرور"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </Field>
+                <button
+                  className="password-toggle"
+                  type="button"
+                  aria-label={
+                    showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"
+                  }
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+              <div className="login-options">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                  />
+                  تذكرني
+                </label>
+                <button
+                  className="link"
+                  type="button"
+                  onClick={() =>
+                    setNotice(
+                      "لتغيير كلمة مرور الحساب المشترك، تواصل مع مسؤول النظام.",
+                    )
+                  }
+                >
+                  نسيت كلمة المرور؟
+                </button>
+              </div>
+              <button className="primary" disabled={busy}>
+                {busy ? "جاري الدخول…" : "تسجيل الدخول"}
               </button>
-            </div>
-            <div className="login-options">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                />
-                تذكرني
-              </label>
-              <button
-                className="link"
-                type="button"
-                onClick={() =>
-                  setNotice(
-                    "لتغيير كلمة مرور الحساب المشترك، تواصل مع مسؤول النظام.",
-                  )
-                }
-              >
-                نسيت كلمة المرور؟
+            </form>
+          ) : (
+            <>
+              <div className="demo-note">
+                نسخة تجريبية محلية؛ لا تحتوي على بيانات الحساب السحابي.
+              </div>
+              <button className="primary" onClick={onDemo}>
+                استكشاف النسخة التجريبية <ChevronLeft size={17} />
               </button>
-            </div>
-            <button className="primary" disabled={busy}>
-              {busy ? "جاري الدخول…" : "تسجيل الدخول"}
-            </button>
-          </form>
-        ) : (
-          <>
-            <div className="demo-note">
-              نسخة تجريبية محلية؛ لا تحتوي على بيانات الحساب السحابي.
-            </div>
-            <button className="primary" onClick={onDemo}>
-              استكشاف النسخة التجريبية <ChevronLeft size={17} />
-            </button>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

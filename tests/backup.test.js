@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { zipSync, strToU8 } from "fflate";
+import { uploadAttachment } from "../src/attachments.js";
+import { officeTypes } from "../src/attachmentFormats.js";
 import { seed } from "../src/accounting.js";
 import {
   createBackupArchive,
@@ -153,4 +155,49 @@ test("ambiguous save completion recovers the committed snapshot and never delete
   });
   assert.equal(result.version, 5);
   assert.equal(removed, false);
+});
+
+test("Office documents retain their names, bytes and MIME when uploaded and restored", async () => {
+  const d = state();
+  const objects = new Map();
+  const zip = (part) =>
+    zipSync({
+      "[Content_Types].xml": strToU8("<Types/>"),
+      [part]: strToU8("<document/>"),
+    });
+  const samples = {
+    xlsx: zip("xl/workbook.xml"),
+    docx: zip("word/document.xml"),
+    xls: Uint8Array.of(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1),
+  };
+  const bucket = {
+    async upload(path, file, options) {
+      assert.equal(options.contentType, officeTypes[path.split(".").pop()]);
+      objects.set(path, new Uint8Array(await file.arrayBuffer()));
+      return {};
+    },
+  };
+  d.draftEntries[0].attachments = [];
+  for (const [ext, bytes] of Object.entries(samples)) {
+    const attachment = await uploadAttachment(
+      new File([bytes], "كشف." + ext),
+      bucket,
+    );
+    d.draftEntries[0].attachments.push(attachment);
+  }
+  await assert.rejects(
+    uploadAttachment(new File([samples.docx], "خطأ.xlsx"), bucket),
+    /XLSX/,
+  );
+  const plan = await readBackup(
+    await createBackupArchive({ data: d, version: 1 }, async (item) =>
+      objects.get(item.path),
+    ),
+  );
+  for (const item of plan.files) {
+    const ext = item.name.split(".").pop();
+    assert.equal(item.mimeType, officeTypes[ext]);
+    assert.deepEqual(item.bytes, samples[ext]);
+  }
+  assert.equal(plan.files.length, 3);
 });

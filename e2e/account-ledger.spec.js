@@ -1,3 +1,4 @@
+import { selectBySearch } from "../tests/support/selectBySearch.js";
 import { test, expect } from "../tests/support/browser.js";
 import { seed } from "../src/accounting.js";
 
@@ -95,7 +96,7 @@ test("account chips open the complete posted ledger from home, filtered journals
   const checkCashLedger = async () => {
     await expect(page.locator(".page-heading h1")).toHaveText("حساب الأستاذ");
     await expect(page.getByLabel("الحساب", { exact: true })).toHaveValue(
-      "cash",
+      "1101 — الصندوق",
     );
     await expect(page.getByLabel("من تاريخ", { exact: true })).toHaveValue("");
     await expect(page.getByLabel("إلى تاريخ", { exact: true })).toHaveValue("");
@@ -134,7 +135,7 @@ test("account chips open the complete posted ledger from home, filtered journals
   await page.getByLabel("القيود من تاريخ").fill("2024-01-01");
   await page.getByLabel("القيود إلى تاريخ").fill("2024-01-01");
   await page.getByRole("button", { name: "بحث متقدم" }).click();
-  await page.getByLabel("مركز تكلفة القيود").selectOption("first");
+  await selectBySearch(page, "مركز تكلفة القيود", "C01");
   await expect(page.locator(".journal-row")).toHaveCount(1);
   const cashChip = page
     .locator(".journal-accounts")
@@ -158,7 +159,7 @@ test("account chips open the complete posted ledger from home, filtered journals
     })
     .click();
   await expect(page.getByLabel("الحساب", { exact: true })).toHaveValue(
-    "courses",
+    "4101 — إيرادات الدورات التعليمية",
   );
   await expect(page.locator(".ledger-line")).toHaveCount(2);
   await expect(page.locator("tbody")).toContainText("عملية قديمة");
@@ -172,7 +173,7 @@ test("account chips open the complete posted ledger from home, filtered journals
     "150.00",
   ]);
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-account-ledger.png",
+    path: "/workspace/artifacts/ghc-account-ledger.png",
     fullPage: true,
   });
 

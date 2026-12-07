@@ -15,6 +15,7 @@ export default function useOverlayFocus(active, ref) {
         ),
       ].filter(
         (el) =>
+          !el.closest("[inert]") &&
           el.getClientRects().length &&
           getComputedStyle(el).visibility !== "hidden",
       );

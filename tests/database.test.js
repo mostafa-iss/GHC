@@ -12,6 +12,29 @@ test("PostgreSQL validates posted journals, drafts, permanent deletion, RLS, con
   await db.exec(
     readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8"),
   );
+  const officeMigration = readFileSync(
+    new URL(
+      "../supabase/migrations/005_office_attachments.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  await db.exec(
+    "update storage.buckets set allowed_mime_types = array['application/pdf'] where id = 'attachments'",
+  );
+  await db.exec(officeMigration);
+  await db.exec(officeMigration);
+  const bucket = (
+    await db.query("select * from storage.buckets where id='attachments'")
+  ).rows[0];
+  assert.equal(bucket.public, false);
+  assert.equal(Number(bucket.file_size_limit), 5242880);
+  assert.equal(bucket.allowed_mime_types.length, 4);
+  assert.ok(
+    bucket.allowed_mime_types.includes(
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ),
+  );
   const uid = "00000000-0000-4000-8000-000000000001";
   await db.query("insert into auth.users values($1)", [uid]);
   await db.query("insert into accounting_members values($1)", [uid]);

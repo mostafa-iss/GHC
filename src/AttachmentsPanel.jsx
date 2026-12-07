@@ -1,8 +1,26 @@
 import React, { useState, useEffect } from "react";
-import { FileText, Download, ExternalLink, Paperclip } from "lucide-react";
+import {
+  FileSpreadsheet,
+  FileText,
+  Download,
+  ExternalLink,
+  Paperclip,
+} from "lucide-react";
 import { client, cloud } from "./store";
 import { entryDocuments } from "./documents";
+import { officeExtension } from "./attachmentFormats.js";
 import driveLogo from "./assets/google-drive.svg";
+export function AttachmentIcon({ name }) {
+  const ext = officeExtension(name);
+  if (!ext) return <FileText size={42} />;
+  const Icon = ext === "docx" ? FileText : FileSpreadsheet;
+  return (
+    <span className={"office-file " + (ext === "docx" ? "word-file" : "")}>
+      <Icon size={34} />
+      <b>{ext.toUpperCase()}</b>
+    </span>
+  );
+}
 export function Attachment({ file }) {
   const [url, setUrl] = useState(""),
     [error, setError] = useState("");
@@ -12,7 +30,11 @@ export function Attachment({ file }) {
     if (cloud)
       client.storage
         .from("attachments")
-        .createSignedUrl(file.path, 300)
+        .createSignedUrl(
+          file.path,
+          300,
+          officeExtension(file.name) ? { download: file.name } : {},
+        )
         .then(({ data, error }) => {
           if (active) {
             if (error) setError("تعذر فتح المرفق");
@@ -22,7 +44,7 @@ export function Attachment({ file }) {
     return () => {
       active = false;
     };
-  }, [file.path]);
+  }, [file.path, file.name]);
   return (
     <div className="attachment-card">
       <a
@@ -35,7 +57,7 @@ export function Attachment({ file }) {
         {image && url ? (
           <img src={url} alt={file.name} />
         ) : (
-          <FileText size={42} />
+          <AttachmentIcon name={file.name} />
         )}
       </a>
       <div className="attachment-name">{file.name}</div>

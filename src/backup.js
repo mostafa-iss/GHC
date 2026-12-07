@@ -1,6 +1,7 @@
 import { unzip, strFromU8, strToU8, zipSync } from "fflate";
 import { validateEntry } from "./accounting.js";
 import { validateDraft } from "./journals.js";
+import { officeExtension, verifyOffice } from "./attachmentFormats.js";
 import { documentLink } from "./documents.js";
 export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
 const MAX_EXPANDED = 128 * 1024 * 1024,
@@ -21,7 +22,9 @@ const safePath = (path) =>
   !path.startsWith("/") &&
   !path.includes("\\") &&
   path.split("/").every((p) => p && p !== "." && p !== "..");
-export function attachmentType(bytes) {
+export function attachmentType(bytes, name = "") {
+  const office = officeExtension(name);
+  if (office) return verifyOffice(bytes, office);
   if (bytes[0] === 0x89 && strFromU8(bytes.subarray(1, 4)) === "PNG")
     return "image/png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
@@ -173,7 +176,7 @@ export async function readBackup(file) {
       paths.set(a.path, {
         ...a,
         bytes: fileBytes,
-        mimeType: attachmentType(fileBytes),
+        mimeType: attachmentType(fileBytes, a.name),
       });
     }
   return {
