@@ -1,8 +1,9 @@
+import SearchSelect from "./SearchSelect";
 import React, { useMemo, useState } from "react";
 import { Search, RotateCcw, Printer, Download, BookOpen } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import { money } from "./accounting.js";
-import { accountPath, sortAccounts } from "./chart.js";
+import { sortAccounts } from "./chart.js";
 import {
   ledgerReport,
   ledgerPeriodError,
@@ -113,62 +114,52 @@ export default function LedgerReport({
           </label>
           <label className="field">
             نوع الحساب
-            <select
-              aria-label="نوع الحساب"
+            <SearchSelect
+              label="نوع الحساب"
+              items={[
+                { id: "all", name: "جميع أنواع الحسابات" },
+                { id: "main", name: "حساب رئيسي" },
+                { id: "sub", name: "حساب فرعي" },
+              ]}
               value={mode}
-              onChange={(e) => {
-                setMode(e.target.value);
+              onChange={(value) => {
+                setMode(value);
                 set("accountId", "");
               }}
-            >
-              <option value="all">جميع أنواع الحسابات</option>
-              <option value="main">حساب رئيسي</option>
-              <option value="sub">حساب فرعي</option>
-            </select>
+            />
           </label>
           <label className="field">
             الحساب
-            <select
-              aria-label="الحساب"
+            <SearchSelect
+              label="الحساب"
+              items={options}
               value={filter.accountId}
-              onChange={(e) => set("accountId", e.target.value)}
-            >
-              <option value="">اختر الحساب</option>
-              {options.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {"　".repeat(
-                    Math.max(0, accountPath(data.accounts, a.id).length - 1),
-                  )}
-                  {a.code} — {a.name}
-                </option>
-              ))}
-            </select>
+              onChange={(id) => set("accountId", id)}
+              placeholder="اكتب كود الحساب أو اسمه…"
+              emptyLabel="إلغاء اختيار الحساب"
+            />
           </label>
           <label className="field">
             مركز التكلفة
-            <select
-              aria-label="مركز التكلفة"
+            <SearchSelect
+              label="مركز التكلفة"
+              items={data.centers}
               value={filter.centerId}
-              onChange={(e) => set("centerId", e.target.value)}
-            >
-              <option value="">جميع مراكز التكلفة</option>
-              {data.centers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              onChange={(id) => set("centerId", id)}
+              emptyLabel="جميع مراكز التكلفة"
+            />
           </label>
           <label className="field">
             عرض الحسابات
-            <select
-              aria-label="عرض الحسابات"
+            <SearchSelect
+              label="عرض الحسابات"
+              items={[
+                { id: "all", name: "عرض جميع الحسابات الفرعية" },
+                { id: "active", name: "حسابات لها رصيد أو حركة" },
+              ]}
               value={filter.showAccounts || "all"}
-              onChange={(e) => set("showAccounts", e.target.value)}
-            >
-              <option value="all">عرض جميع الحسابات الفرعية</option>
-              <option value="active">حسابات لها رصيد أو حركة</option>
-            </select>
+              onChange={(value) => set("showAccounts", value)}
+            />
           </label>
         </div>
         <div className="ledger-filter-footer">

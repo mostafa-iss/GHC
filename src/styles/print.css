@@ -27,6 +27,15 @@
   table {
     font-size: 9px;
   }
+  .income-period-table,
+  .income-table th[scope="row"],
+  .income-table .numeric {
+    font-size: 13px;
+  }
+  .income-period-table .numeric,
+  .income-table .income-code {
+    font-size: inherit;
+  }
   td,
   th {
     padding: 7px;
@@ -91,8 +100,7 @@
   .journal-detail-tabs,
   .journal-history,
   .journal-toolbar,
-  .journal-filters,
-  .journal-reset {
+  .journal-filters {
     display: none !important;
   }
   .journal-paper-canvas {

@@ -10,8 +10,9 @@ import {
   FileText,
 } from "lucide-react";
 import { money, ledger, postingAccounts, reportRows } from "./accounting.js";
-import AccountSelect from "./AccountSelect";
+import SearchSelect from "./SearchSelect";
 import { documentLink } from "./documents.js";
+import { normalizeSearch } from "./journals.js";
 import driveLogo from "./assets/google-drive.svg";
 const kindNames = { bank: "حساب بنكي", card: "بطاقة بنكية", cash: "خزينة" };
 const KindIcon = ({ kind }) =>
@@ -40,6 +41,25 @@ export default function FinancePanel({
   const accounts = data.financeAccounts || [],
     item = accounts.find((a) => a.id === selected),
     balances = useMemo(() => reportRows(data), [data]);
+  const ledgerAccounts = useMemo(
+    () => new Map(data.accounts.map((account) => [account.id, account])),
+    [data.accounts],
+  );
+  const searchTerm = normalizeSearch(search);
+  const matchingAccounts = accounts.filter((account) => {
+    if (kind && account.kind !== kind) return false;
+    if (!searchTerm) return true;
+    const linked = ledgerAccounts.get(account.accountId);
+    return normalizeSearch(
+      [
+        account.name,
+        account.bankName,
+        account.accountNumber,
+        linked?.code,
+        linked?.name,
+      ].join(" "),
+    ).includes(searchTerm);
+  });
   const amount = (a) =>
     a.accountId ? balances.find((x) => x.id === a.accountId)?.closing : null;
   const allMovements = item?.accountId
@@ -148,14 +168,14 @@ export default function FinancePanel({
             </label>
             <label className="field">
               حساب الأستاذ المرتبط
-              <AccountSelect
+              <SearchSelect
                 label="حساب الأستاذ المرتبط"
-                accounts={postingAccounts(data.accounts).filter((a) =>
+                items={postingAccounts(data.accounts).filter((a) =>
                   ["asset", "liability"].includes(a.type),
                 )}
                 value={form.accountId}
                 onChange={(id) => setForm({ ...form, accountId: id })}
-                allowEmpty
+                emptyLabel="بدون حساب مرتبط"
               />
             </label>
           </div>
@@ -448,18 +468,16 @@ export default function FinancePanel({
               </label>
               <label className="field">
                 النوع
-                <select
-                  aria-label="تصفية نوع الحساب المالي"
+                <SearchSelect
+                  label="تصفية نوع الحساب المالي"
+                  items={Object.entries(kindNames).map(([id, name]) => ({
+                    id,
+                    name,
+                  }))}
                   value={kind}
-                  onChange={(e) => setKind(e.target.value)}
-                >
-                  <option value="">الكل</option>
-                  {Object.entries(kindNames).map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setKind}
+                  emptyLabel="الكل"
+                />
               </label>
             </div>
           </section>
@@ -476,47 +494,42 @@ export default function FinancePanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {accounts
-                    .filter(
-                      (a) =>
-                        (!kind || a.kind === kind) && a.name.includes(search),
-                    )
-                    .map((a) => (
-                      <tr key={a.id}>
-                        <td>
-                          <button
-                            className="link"
-                            onClick={() => {
-                              setSelected(a.id);
-                              setTab("statements");
-                              setFrom("");
-                              setTo("");
-                            }}
-                          >
-                            <KindIcon kind={a.kind} />
-                            {a.name}
-                          </button>
-                        </td>
-                        <td>{kindNames[a.kind]}</td>
-                        <td>
-                          {data.accounts.find((x) => x.id === a.accountId)
-                            ?.name || "غير مرتبط"}
-                        </td>
-                        <td className="numeric">
-                          {amount(a) == null ? "—" : money(amount(a))}
-                        </td>
-                        <td>
-                          <button
-                            onClick={() => {
-                              setSelected(a.id);
-                              setTab("statements");
-                            }}
-                          >
-                            {a.statementLinks?.length || 0} كشف
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                  {matchingAccounts.map((a) => (
+                    <tr key={a.id}>
+                      <td>
+                        <button
+                          className="link"
+                          onClick={() => {
+                            setSelected(a.id);
+                            setTab("statements");
+                            setFrom("");
+                            setTo("");
+                          }}
+                        >
+                          <KindIcon kind={a.kind} />
+                          {a.name}
+                        </button>
+                      </td>
+                      <td>{kindNames[a.kind]}</td>
+                      <td>
+                        {data.accounts.find((x) => x.id === a.accountId)
+                          ?.name || "غير مرتبط"}
+                      </td>
+                      <td className="numeric">
+                        {amount(a) == null ? "—" : money(amount(a))}
+                      </td>
+                      <td>
+                        <button
+                          onClick={() => {
+                            setSelected(a.id);
+                            setTab("statements");
+                          }}
+                        >
+                          {a.statementLinks?.length || 0} كشف
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

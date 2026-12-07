@@ -6,7 +6,7 @@ test("GHC starts empty and allows manually adding the first root account", async
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "استكشاف النسخة التجريبية" }).click();
-  await page.getByRole("button", { name: "قائمة الدخل", exact: true }).click();
+  await page.getByRole("button", { name: "قائمة الدخل الشهرية", exact: true }).click();
   await expect(page.locator(".income-empty")).toContainText(
     "ابدأ بإضافة شجرة حساباتك",
   );
@@ -53,7 +53,7 @@ test("monthly income matches numeric Excel export, validates periods and works o
   );
   await page.goto("/");
   await page.getByRole("button", { name: "استكشاف النسخة التجريبية" }).click();
-  await page.getByRole("button", { name: "قائمة الدخل", exact: true }).click();
+  await page.getByRole("button", { name: "قائمة الدخل الشهرية", exact: true }).click();
   await page.getByLabel("من شهر", { exact: true }).fill("2026-01");
   await page.getByLabel("إلى شهر", { exact: true }).fill("2026-02");
   await expect(page.locator(".income-table thead th")).toHaveCount(4);
@@ -82,7 +82,10 @@ test("monthly income matches numeric Excel export, validates periods and works o
   });
   await page.getByRole("button", { name: /الإيرادات \d/ }).click();
   await page.emulateMedia({ media: "print" });
-  await expect(page.locator(".income-collapsed").first()).toBeVisible();
+  const printedRow = page.locator(".income-collapsed").first();
+  await expect(printedRow).toBeVisible();
+  await expect(printedRow.locator(".link")).toHaveCSS("font-size", "13px");
+  await expect(printedRow.locator(".numeric").first()).toHaveCSS("font-size", "13px");
   await page.pdf({
     path: "/workspace/artifacts/ghc-income.pdf",
     format: "A3",
@@ -95,4 +98,57 @@ test("monthly income matches numeric Excel export, validates periods and works o
   await expect(
     page.getByRole("button", { name: "تصدير Excel", exact: true }),
   ).toBeDisabled();
+});
+
+test("zero balances follow the selected dates and the displayed monthly columns", async ({ page }) => {
+  const data = seed();
+  data.entries = ["2026-01-10", "2026-02-10"].map((date, i) => ({
+    id: date,
+    number: i + 1,
+    date,
+    description: "رسوم وتسوية",
+    lines: [
+      { accountId: "cash", debit: i ? 0 : 2000, credit: i ? 2000 : 0 },
+      { accountId: "courses", debit: i ? 2000 : 0, credit: i ? 0 : 2000 },
+    ],
+  }));
+  await page.addInitScript(
+    (d) => localStorage.setItem("ghc-demo-v1", JSON.stringify(d)), data,
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "استكشاف النسخة التجريبية" }).click();
+  await page.getByRole("button", { name: "قائمة الدخل", exact: true }).first().click();
+  const toggle = page.getByRole("checkbox", { name: "إخفاء الحسابات الصفرية" });
+  const course = page.getByRole("row", { name: /إيرادات الدورات التعليمية/ });
+  const salaries = page.getByRole("row", { name: /أجور المعلمين/ });
+  await page.getByLabel("من تاريخ", { exact: true }).fill("2026-01-01");
+  await page.getByLabel("إلى تاريخ", { exact: true }).fill("2026-01-31");
+  await expect(salaries).toBeVisible();
+  await toggle.check();
+  await expect(salaries).toHaveCount(0);
+  await expect(course).toContainText("20.00");
+  await page.emulateMedia({ media: "print" });
+  await expect(course.locator("td").first()).toHaveCSS("font-size", "13px");
+  await expect(course.locator(".numeric")).toHaveCSS("font-size", "13px");
+  await page.emulateMedia({ media: "screen" });
+  await page.getByLabel("إلى تاريخ", { exact: true }).fill("2026-02-28");
+  await expect(course).toHaveCount(0);
+  await expect(page.locator(".net-income")).toContainText("0.00");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "تصدير Excel", exact: true }).click();
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.readFile(await (await download).path());
+  expect(JSON.stringify(book.worksheets[0].getSheetValues())).not.toContain("إيرادات الدورات التعليمية");
+  await toggle.uncheck();
+  await expect(course).toBeVisible();
+  await page.getByRole("button", { name: "قائمة الدخل الشهرية", exact: true }).click();
+  await page.getByLabel("من شهر", { exact: true }).fill("2026-01");
+  await page.getByLabel("إلى شهر", { exact: true }).fill("2026-02");
+  await toggle.check();
+  await expect(salaries).toHaveCount(0);
+  await expect(course).toContainText("-20.00");
+  await page.getByRole("button", { name: "عرض مجمّع" }).click();
+  await expect(course).toHaveCount(0);
+  await toggle.uncheck();
+  await expect(course).toBeVisible();
 });

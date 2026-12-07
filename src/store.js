@@ -44,7 +44,7 @@ export async function saveData(data, version) {
   }
   if (data.journalWorkflowVersion !== 2)
     throw Error(
-      "يلزم تشغيل ملف تحديث قاعدة البيانات 002_journal_workflow.sql لتفعيل المسودات والحذف وتصفير القيود القديمة.",
+      "إعداد قاعدة بيانات GHC Academy غير مكتمل. راجع مسؤول النظام قبل حفظ القيود.",
     );
   const { data: next, error } = await client.rpc("save_accounting_state", {
     expected_version: version,

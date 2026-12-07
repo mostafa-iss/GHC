@@ -1,3 +1,4 @@
+import { selectBySearch } from "../tests/support/selectBySearch.js";
 import { test, expect } from "../tests/support/browser.js";
 import { readFileSync } from "node:fs";
 import { unzipSync, strFromU8 } from "fflate";
@@ -36,15 +37,11 @@ test("Arabic accounting workflow: center, balanced journal, reports, persistence
     .getByRole("option", { name: /إيرادات الدورات/ })
     .click();
   for (let i = 0; i < 2; i++)
-    await trs
-      .nth(i)
-      .locator("select")
-      .nth(0)
-      .selectOption({ label: "دورة الرياضيات" });
+    await selectBySearch(page, "مركز تكلفة السطر " + (i + 1), "دورة الرياضيات");
   await trs.nth(0).getByLabel("مدين", { exact: true }).fill("1250.50");
   await trs.nth(1).getByLabel("دائن", { exact: true }).fill("1000");
   await page.getByRole("button", { name: "حفظ وترحيل", exact: true }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "غير متوازن",
   );
   await trs.nth(1).getByLabel("دائن", { exact: true }).fill("1250.50");
@@ -55,13 +52,19 @@ test("Arabic accounting workflow: center, balanced journal, reports, persistence
       .locator(".journal-row")
       .getByText("تحصيل رسوم دورة الرياضيات", { exact: true }),
   ).toBeVisible();
+  await page.goForward();
+  await expect(page.locator(".journal-paper")).toContainText(
+    "تحصيل رسوم دورة الرياضيات",
+  );
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/entries$/);
   await page.reload();
   await page.getByRole("button", { name: "استكشاف النسخة التجريبية" }).click();
   await page.getByRole("button", { name: "حساب الأستاذ", exact: true }).click();
-  await page.getByLabel("الحساب", { exact: true }).selectOption("cash");
+  await selectBySearch(page, "الحساب", "1101");
   await expect(page.locator("tfoot")).toContainText("1,250.50");
   await page.getByRole("button", { name: "قائمة الدخل", exact: true }).click();
-  await expect(page.locator(".income-table tfoot")).toContainText("1,250.50");
+  await expect(page.locator(".net-income")).toContainText("1,250.50");
   await expect(page.locator(".report-title img")).toBeVisible();
   const reportDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "تصدير Excel", exact: true }).click();
@@ -74,7 +77,7 @@ test("Arabic accounting workflow: center, balanced journal, reports, persistence
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".report-title img")).toBeVisible();
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-income-print.png",
+    path: "/workspace/artifacts/ghc-income-print.png",
     fullPage: true,
   });
   await page.emulateMedia({ media: "screen" });
@@ -88,7 +91,7 @@ test("Arabic accounting workflow: center, balanced journal, reports, persistence
     0,
   );
   await expect(page.locator("footer")).toHaveCount(0);
-  await page.screenshot({ path: "/tmp/ghaith-desktop.png", fullPage: true });
+  await page.screenshot({ path: "/tmp/ghc-desktop.png", fullPage: true });
   const download = page.waitForEvent("download");
   await page
     .locator(".sidebar-bottom")
@@ -101,11 +104,8 @@ test("Arabic accounting workflow: center, balanced journal, reports, persistence
     JSON.parse(strFromU8(contents["accounting.json"])).data.entries,
   ).toHaveLength(1);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator("aside")).toHaveCSS(
-    "transform",
-    "matrix(1, 0, 0, 1, 210, 0)",
-  );
-  await page.screenshot({ path: "/tmp/ghaith-mobile.png", fullPage: true });
+  await expect(page.locator("#main-sidebar")).toBeHidden();
+  await page.screenshot({ path: "/tmp/ghc-mobile.png", fullPage: true });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

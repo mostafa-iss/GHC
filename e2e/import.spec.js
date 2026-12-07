@@ -136,7 +136,7 @@ test("Journal-only Excel import preserves the existing chart, requires partial c
     page.getByRole("button", { name: "تأكيد استيراد 0 قيد" }),
   ).toBeDisabled();
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-import-preview.png",
+    path: "/workspace/artifacts/ghc-import-preview.png",
     fullPage: true,
   });
   expect(errors).toEqual([]);

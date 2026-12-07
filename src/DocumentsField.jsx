@@ -23,7 +23,9 @@ export default function DocumentsField({
       <div className="documents-heading">
         <span>
           <Link size={18} />
-          روابط المستندات وملفات Drive
+          {readOnly
+            ? "روابط المستندات وملفات Drive"
+            : "إرفاق رابط Google Drive"}
         </span>
         {readOnly && onSave && !editing && (
           <button type="button" className="link" onClick={start}>
@@ -56,23 +58,32 @@ export default function DocumentsField({
       ) : (
         <>
           <label className="field">
-            <span>رابط كامل في كل سطر</span>
+            {readOnly && <span>رابط كامل في كل سطر</span>}
             <textarea
               aria-label="روابط مستندات Drive"
               dir="ltr"
-              rows="3"
+              rows={readOnly ? 3 : 2}
               placeholder="https://drive.google.com/file/d/.../view"
               value={readOnly ? text : textValue}
               onChange={(e) => {
-                if (readOnly) setText(e.target.value);
-                else onChange(e.target.value);
+                const field = e.currentTarget;
+                try {
+                  parseDocumentLinks(field.value);
+                  field.setCustomValidity("");
+                } catch (e) {
+                  field.setCustomValidity(e.message);
+                }
+                if (readOnly) setText(field.value);
+                else onChange(field.value);
               }}
               disabled={busy}
             />
           </label>
-          <p className="muted">
-            تُفتح الملفات من Drive؛ يحتاج من يفتحها إلى صلاحية الوصول الأصلية.
-          </p>
+          {readOnly && (
+            <p className="muted">
+              يفتح الملف من Drive لمن لديه صلاحية الاطّلاع.
+            </p>
+          )}
           {readOnly && (
             <div className="document-actions">
               <button

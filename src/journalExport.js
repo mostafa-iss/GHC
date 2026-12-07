@@ -34,7 +34,7 @@ export function journalExportRows(data, entries) {
 export async function exportJournals(
   data,
   entries,
-  { title = "اليومية", filename = "ghaith-journals.xlsx", logoBytes } = {},
+  { title = "اليومية", filename = "ghc-journals.xlsx", logoBytes } = {},
 ) {
   const { book, sheet } = await brandedWorkbook({
     title,

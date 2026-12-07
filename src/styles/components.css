@@ -1532,12 +1532,12 @@ aside nav {
   gap: 6px;
 }
 
-.journal-date-range select {
+.journal-date-range .account-select {
+  flex: 1 0 72px;
   max-width: 105px;
-  padding: 7px;
 }
 
-.journal-date-range input {
+.journal-date-range input[type="date"] {
   padding: 7px;
   min-width: 0;
   direction: ltr;
@@ -2047,20 +2047,7 @@ aside nav {
   gap: 10px;
 }
 
-.journal-reset {
-  display: flex;
-  justify-content: flex-end;
-  margin: 4px 0 12px;
-}
 
-.journal-reset button {
-  border: 0;
-  background: none;
-  padding: 4px 0;
-  font-size: 11px;
-  min-height: 28px;
-  color: var(--danger);
-}
 
 .attachment-grid > .attachment-card,
 .attachment-grid > .drive-card {

@@ -1,0 +1,599 @@
+/* Screen-only workspace layout. Reports keep their own paper styles. */
+@media screen {
+  .app {
+    --ink: #1f2d3d;
+    --rail: #f9fafc;
+    --section: #0c3669;
+    --section-wash: #e5ecf4;
+    --canvas: #f4f5f6;
+    --radius-card: 14px;
+    --radius-control: 7px;
+    background: var(--canvas);
+  }
+  [data-section="reports"] {
+    --section: #3d5674;
+    --section-wash: #e9eff7;
+  }
+  [data-section="management"] {
+    --section: #37556b;
+    --section-wash: #e7edf4;
+  }
+  #main-sidebar {
+    background: var(--rail);
+    border-inline-end: 1px solid #dee3e9;
+    color: var(--ink);
+  }
+  #main-sidebar .brand {
+    background: #f3f5f8;
+    border-color: #dfe4eb;
+  }
+  #main-sidebar .sidebar-logo {
+    width: 47px;
+    height: 54px;
+    padding: 4px;
+    border-radius: 8px;
+    background: white;
+  }
+  #main-sidebar .brand-title {
+    color: #273546;
+  }
+  #main-sidebar .brand-title small,
+  #main-sidebar .group-toggle {
+    color: #5a6471;
+  }
+  #main-sidebar .nav-group + .nav-group {
+    border-color: #e5e8ec;
+  }
+  #main-sidebar .nav-item {
+    color: #3e4752;
+    border-radius: 6px;
+    font-weight: 500;
+  }
+  #main-sidebar nav button svg {
+    color: #687380;
+  }
+  #main-sidebar nav button:hover,
+  #main-sidebar .sidebar-close:hover {
+    background: #eaeef2;
+    color: #263446;
+  }
+  #main-sidebar nav .nav-item.active {
+    background: #e0e7ef;
+    box-shadow: inset -3px 0 #214877;
+    color: #132e4f;
+    font-weight: 800;
+  }
+  #main-sidebar nav .nav-item.active svg {
+    color: #11325a;
+  }
+  #main-sidebar .sidebar-bottom {
+    border-color: #dfe4eb;
+    background: #f3f5f8;
+  }
+  #main-sidebar .backup-button {
+    background: white;
+    color: #394757;
+    border-color: #d4dae1;
+  }
+  #main-sidebar .sidebar-close {
+    color: #374555;
+  }
+  .main > header {
+    background: #fff;
+    color: var(--ink);
+    border-bottom: 1px solid #d8dce2;
+    box-shadow: none;
+  }
+  .main > header .breadcrumb,
+  .main > header button {
+    color: #525d6a;
+  }
+  .main > header .breadcrumb strong,
+  .page-heading h1 {
+    color: var(--ink);
+  }
+  .main > header button:hover {
+    background: #e9eef4;
+  }
+  .main > header .profile small {
+    color: #5e6874;
+  }
+  .main > header .avatar {
+    color: #364d69;
+    background: #e7edf5;
+    border-color: #d8e2ee;
+  }
+  main.page-content {
+    padding: clamp(16px, 2vw, 30px);
+    max-width: 1500px;
+  }
+  .page-heading {
+    gap: 15px;
+    margin: 0 0 15px;
+    padding: 0;
+    border: 0;
+  }
+  .page-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .page-emblem {
+    width: 50px;
+    height: 50px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border-radius: 11px;
+    background: var(--section-wash);
+    color: var(--section);
+    border: 1px solid color-mix(in srgb, var(--section) 15%, transparent);
+  }
+  .page-identity .eyebrow {
+    display: block;
+    margin: 0;
+    font-weight: 700;
+    font-size: 10px;
+    color: var(--section);
+  }
+  .page-heading h1 {
+    font-size: clamp(21px, 1.85vw, 28px);
+  }
+  .page-heading p {
+    font-size: 12px;
+  }
+  .card,
+  .journal-filters,
+  .journal-results,
+  .chart-layout,
+  .journal-document {
+    border-radius: var(--radius-card);
+  }
+  .card-title {
+    min-height: 51px;
+    padding: 12px 18px;
+    background: #fff;
+    color: var(--ink);
+  }
+  .table-scroll th {
+    background: #f1f2f4;
+    color: #384954;
+  }
+  .table-scroll tbody tr:hover {
+    background-color: #f2f4f7;
+  }
+  .table-scroll .numeric,
+  .entry-reference,
+  .journal-pagination {
+    font-variant-numeric: tabular-nums;
+  }
+  [data-section="reports"] .report-title {
+    border-block-start: 3px solid var(--section);
+    background: #f9fbfd;
+  }
+  [data-section="reports"] :is(.report-section, .income-section td) {
+    background: var(--section-wash);
+    color: var(--section);
+  }
+  [data-section="management"] :is(.card-title, .backup-download) {
+    border-inline-start: 3px solid var(--section);
+  }
+  .modal-heading {
+    background: #f5f6f8;
+    border-block-start: 3px solid var(--accent);
+  }
+  .chart-tree-panel {
+    background: #f4f5f7;
+  }
+  .finance-tabs,
+  .journal-detail-tabs {
+    background: #f5f6f8;
+  }
+  .journal-paper {
+    border-block-start: 3px solid var(--section);
+  }
+  .journal-toolbar {
+    gap: 6px;
+    margin: 0 0 12px;
+    padding: 9px 12px;
+    border-inline-start: 3px solid var(--accent);
+  }
+  .journal-toolbar button,
+  .journal-filter-actions button,
+  .journal-pagination button {
+    min-height: 34px;
+    padding: 5px 10px;
+  }
+  .journal-toolbar .draft-count {
+    padding: 4px 8px;
+    border: 0;
+    color: #765625;
+    background: #fbf3df;
+  }
+  .journal-filters {
+    margin: 0 0 14px;
+  }
+  .journal-panel-label {
+    padding: 10px 16px;
+    min-height: 40px;
+    background: #e7eaee;
+  }
+  .journal-filter-fields {
+    padding: 12px 16px;
+    gap: 9px 14px;
+  }
+  .journal-filter-fields :is(input, select),
+  .journal-sort-fields select,
+  .journal-selection-toolbar select {
+    min-height: 34px;
+    padding: 4px 9px;
+  }
+  .journal-filter-actions {
+    padding: 7px 16px;
+  }
+  .journal-results-heading {
+    padding: 9px 15px;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #fff;
+  }
+  .journal-results-heading h2 {
+    font-size: 15px;
+  }
+  .journal-sort-controls {
+    padding: 0;
+    border: 0;
+    margin: 0 auto 0 0;
+  }
+  .journal-sort-fields {
+    gap: 6px;
+  }
+  .journal-sort-label {
+    display: none;
+  }
+  .journal-sort-fields label {
+    gap: 5px;
+  }
+  .journal-sort-fields select {
+    width: auto;
+    min-width: 0;
+    max-width: 150px;
+  }
+  .journal-selection-toolbar {
+    padding: 6px 15px;
+    gap: 9px;
+    font-size: 11px;
+    background: #fff;
+  }
+  .journal-selection-toolbar select {
+    min-width: 0;
+    width: auto;
+    max-width: 100%;
+  }
+  .journal-results {
+    --register-cols: minmax(150px, 1.65fr) repeat(2, minmax(82px, 1fr)) 64px
+      minmax(70px, 0.65fr) 36px;
+  }
+  .register-head,
+  .journal-results .journal-row {
+    display: grid;
+    grid-template-columns: var(--register-cols);
+    align-items: center;
+    gap: 10px;
+    padding: 9px 13px;
+    padding-inline-start: 40px;
+  }
+  .register-head {
+    background: #e9ecef;
+    font-size: 11px;
+    font-weight: 700;
+    color: #465362;
+  }
+  .journal-results .journal-row {
+    position: relative;
+    min-height: 72px;
+  }
+  .journal-results .journal-row.is-selected {
+    background: #e9eff6;
+  }
+  .journal-row-main {
+    width: auto;
+  }
+  .journal-select-row {
+    inset-inline-start: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .journal-accounts {
+    display: contents;
+  }
+  .journal-accounts > div {
+    min-width: 0;
+    align-items: center;
+    gap: 3px;
+  }
+  .journal-accounts .account-chip {
+    white-space: normal;
+    text-align: start;
+    min-height: 25px;
+    padding: 2px 6px;
+    overflow-wrap: anywhere;
+  }
+  .journal-accounts .side-caption {
+    display: none;
+  }
+  .journal-row-total {
+    min-width: 0;
+    margin: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .journal-row-total strong {
+    display: inline;
+    font-size: 15px;
+  }
+  .journal-row-total small {
+    margin-inline-start: 3px;
+  }
+  .entry-reference {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #656e79;
+    font-size: 11px;
+  }
+  .entry-reference bdi {
+    color: #123a6a;
+    font-weight: 700;
+  }
+  .journal-title strong {
+    margin: 1px 0 0;
+    font-size: 13px;
+  }
+  .journal-row-meta {
+    margin-top: 2px;
+    gap: 6px;
+    font-size: 10px;
+  }
+  .journal-row .journal-state {
+    padding: 0 6px;
+  }
+  .entry-files {
+    color: #626e7c;
+    font-size: 12px;
+  }
+  .file-count {
+    padding: 2px 7px;
+    min-height: 28px;
+    color: #415164;
+    background: #f2f5f8;
+  }
+  .journal-more {
+    margin: 0;
+  }
+  .journal-more > button {
+    padding: 3px 6px;
+    min-height: 30px;
+  }
+}
+@media screen and (min-width: 1101px) {
+  .journal-toolbar {
+    position: sticky;
+    top: 52px;
+    z-index: 12;
+  }
+  [data-page="entries"] :is(button, input, select) {
+    scroll-margin-block-start: 118px;
+  }
+}
+@media screen and (max-width: 1100px) {
+  .register-head {
+    display: none;
+  }
+  .journal-results .journal-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "description amount more" "accounts accounts files";
+    gap: 6px 12px;
+  }
+  .journal-row-main {
+    grid-area: description;
+  }
+  .journal-row-total {
+    grid-area: amount;
+  }
+  .entry-files {
+    grid-area: files;
+    justify-self: end;
+  }
+  .journal-more {
+    grid-area: more;
+  }
+  .journal-row .journal-accounts {
+    grid-area: accounts;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: start;
+    order: 0;
+    width: auto;
+  }
+  .journal-accounts .side-caption {
+    display: inline;
+    color: #586472;
+    margin-inline-end: 3px;
+  }
+}
+@media screen and (max-width: 760px) {
+  main.page-content {
+    padding: 16px 12px 30px;
+  }
+  .page-emblem {
+    width: 41px;
+    height: 41px;
+  }
+  .journal-results-heading {
+    gap: 6px;
+  }
+  .journal-pagination {
+    margin-inline-start: auto;
+  }
+  .journal-sort-controls {
+    order: 1;
+    width: 100%;
+  }
+  .journal-sort-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .journal-sort-fields label {
+    min-width: 0;
+    display: grid;
+  }
+  .journal-sort-fields select {
+    max-width: 100%;
+    width: 100%;
+  }
+  .journal-toolbar .draft-count {
+    margin-inline-start: 0;
+  }
+  .journal-row-total strong {
+    font-size: 14px;
+  }
+  .journal-results .journal-row {
+    padding-inline-start: 32px;
+  }
+  .journal-select-row {
+    inset-inline-start: 7px;
+  }
+}
+@media screen {
+  [data-section="reports"] .report-title {
+    position: relative;
+    padding: 18px 20px;
+    padding-inline-end: 92px;
+    min-height: 91px;
+    text-align: start;
+  }
+  [data-section="reports"] .report-title .report-logo {
+    position: absolute;
+    inset-inline-end: 18px;
+    top: 14px;
+    width: 50px;
+    height: 62px;
+    margin: 0;
+  }
+  .ledger-filters,
+  .report-controls,
+  .income-controls {
+    border-inline-start: 3px solid #6e8096;
+  }
+  .ledger-table .ledger-account-heading th {
+    color: #37475a;
+    background: #ecf0f4;
+  }
+  .finance-heading {
+    background: #eef2f6;
+    border-color: #cad3df;
+  }
+  .finance-tabs button.selected,
+  .journal-detail-tabs button.selected {
+    background: white;
+    border-bottom-color: #0d3c76;
+    font-weight: 800;
+  }
+  .template-card {
+    gap: 9px;
+    border-block-start: 3px solid #34557e;
+  }
+  .template-card .actions {
+    border-top: 1px solid var(--border);
+    width: 100%;
+  }
+  .restore-panel .upload {
+    border: 1px dashed #98a5b4;
+    padding: 12px;
+    background: #f7f9fb;
+  }
+  .login .signin-card {
+    max-width: 720px;
+    display: grid;
+    grid-template-columns: minmax(172px, 0.78fr) minmax(0, 1.4fr);
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #d4d9e0;
+  }
+  .signin-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 30px 14px;
+    color: white;
+    background: linear-gradient(145deg, #212c39, #313e4e);
+  }
+  .signin-identity strong,
+  .signin-identity span {
+    display: block;
+  }
+  .signin-identity strong {
+    font-size: 22px;
+  }
+  .signin-identity span {
+    color: #ced6e0;
+  }
+  .signin-identity .login-logo {
+    background: white;
+    border-radius: 12px;
+    width: 90px;
+    height: 104px;
+    padding: 8px;
+    margin: 0;
+  }
+  .signin-fields {
+    padding: clamp(20px, 3vw, 40px);
+  }
+  .signin-fields h1 {
+    text-align: start;
+  }
+  .signin-fields > .primary {
+    width: 100%;
+  }
+}
+@media screen and (max-width: 620px) {
+  .login .signin-card {
+    max-width: 435px;
+    grid-template-columns: 1fr;
+  }
+  .signin-identity {
+    flex-direction: row;
+    justify-content: start;
+    text-align: start;
+    padding: 14px 20px;
+  }
+  .signin-identity .login-logo {
+    width: 44px;
+    height: 52px;
+    padding: 3px;
+    border-radius: 6px;
+  }
+  .signin-identity strong {
+    font-size: 17px;
+  }
+}
+@media print {
+  .register-head,
+  .page-emblem {
+    display: none;
+  }
+}
+
+.entry-workspace {
+  padding: 0;
+  min-width: 0;
+}
+.entry-workspace .modal-footer {
+  position: static;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}

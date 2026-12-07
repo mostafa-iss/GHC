@@ -43,7 +43,7 @@ export default function JournalDetail({
         <div>
           <button className="link" onClick={onBack}>
             <ArrowRight size={17} />
-            القيود اليومية
+            رجوع
           </button>
           <h1>قيد يومية {journalLabel(entry)}</h1>
           <span className={"journal-state " + entry.status}>

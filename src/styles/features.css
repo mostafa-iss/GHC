@@ -1,9 +1,14 @@
 /* Account lookup, recurring journal templates, financial reports and recovery. */
 .account-select {
   position: relative;
-  min-width: 200px;
+  min-width: 0;
+  width: 100%;
+}
+.entry-lines .account-select {
+  min-width: 145px;
 }
 .account-select > input {
+  width: 100%;
   padding-inline-end: 32px;
 }
 .account-select > svg {

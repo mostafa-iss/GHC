@@ -1,3 +1,4 @@
+import { selectBySearch } from "../tests/support/selectBySearch.js";
 import { test, expect } from "../tests/support/browser.js";
 import ExcelJS from "exceljs";
 test("reordering journal rows preserves complete line data, totals, draft persistence, posting and Excel order", async ({
@@ -43,7 +44,7 @@ test("reordering journal rows preserves complete line data, totals, draft persis
     await rows.nth(i).getByPlaceholder("وصف السطر").fill(description);
     await rows.nth(i).getByLabel(side, { exact: true }).fill(amount);
   }
-  await rows.nth(2).locator("select").selectOption("order-center");
+  await selectBySearch(page, "مركز تكلفة السطر 3", "C1");
   await expect(
     page.getByRole("button", { name: "نقل السطر 1 لأعلى", exact: true }),
   ).toBeDisabled();

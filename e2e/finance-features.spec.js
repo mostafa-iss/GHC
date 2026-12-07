@@ -194,7 +194,7 @@ test("searchable accounts, journal copy/templates, financial reports, bank state
   expect(book.getWorksheet(1).getRow(11).getCell(3).value).toBe(100);
   expect(book.getWorksheet(1).getImages().length).toBeGreaterThan(0);
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-monthly-comparison.png",
+    path: "/workspace/artifacts/ghc-monthly-comparison.png",
     fullPage: true,
     animations: "disabled",
   });
@@ -219,7 +219,7 @@ test("searchable accounts, journal copy/templates, financial reports, bank state
     .getByRole("button", { name: "كشف حساب البنك", exact: true })
     .click();
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-bank-statements.png",
+    path: "/workspace/artifacts/ghc-bank-statements.png",
     fullPage: true,
     animations: "disabled",
   });
@@ -251,7 +251,7 @@ test("searchable accounts, journal copy/templates, financial reports, bank state
   await page.getByLabel("تأكيد الاسترجاع").fill("استرجاع");
   await expect(restore).toBeEnabled();
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-restore-preview.png",
+    path: "/workspace/artifacts/ghc-restore-preview.png",
     fullPage: true,
     animations: "disabled",
   });

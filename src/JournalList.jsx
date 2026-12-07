@@ -9,6 +9,7 @@ import {
 import { journalCreatedTime } from "./journals.js";
 import { money } from "./accounting";
 import { entryDocuments } from "./documents";
+import JournalSort from "./JournalSort.jsx";
 import AccountChip from "./AccountChip";
 export const journalLabel = (e) =>
   e.number
@@ -16,6 +17,8 @@ export const journalLabel = (e) =>
     : "مسودة D-" + String(e.draftNumber || 1).padStart(4, "0");
 export default function JournalList({
   canDelete = true,
+  sort,
+  onSortChange,
   showCreatedAt = false,
   entries,
   data,
@@ -82,6 +85,33 @@ export default function JournalList({
     data.accounts.find((a) => a.id === id)?.name || "حساب غير محدد";
   return (
     <section className="journal-results">
+      <div className="journal-results-heading">
+        <h2>
+          نتائج اليومية <span className="count">{entries.length}</span>
+        </h2>
+        {onSortChange && <JournalSort sort={sort} onChange={onSortChange} />}
+        <div className="journal-pagination">
+          <span>
+            {entries.length ? actualPage * size + 1 : 0}–
+            {Math.min((actualPage + 1) * size, entries.length)} من{" "}
+            {entries.length}
+          </span>
+          <button
+            aria-label="الصفحة السابقة"
+            disabled={!actualPage}
+            onClick={() => setPage(actualPage - 1)}
+          >
+            <ChevronRight size={17} />
+          </button>
+          <button
+            aria-label="الصفحة التالية"
+            disabled={actualPage + 1 >= total}
+            onClick={() => setPage(actualPage + 1)}
+          >
+            <ChevronLeft size={17} />
+          </button>
+        </div>
+      </div>
       {onBulkAction && (
         <div className="journal-selection-toolbar">
           <label className="journal-check">
@@ -150,30 +180,16 @@ export default function JournalList({
           </select>
         </div>
       )}
-      <div className="journal-results-heading">
-        <span>النتائج ({entries.length})</span>
-        <div className="journal-pagination">
-          <span>
-            {entries.length ? actualPage * size + 1 : 0}–
-            {Math.min((actualPage + 1) * size, entries.length)} من{" "}
-            {entries.length}
-          </span>
-          <button
-            aria-label="الصفحة السابقة"
-            disabled={!actualPage}
-            onClick={() => setPage(actualPage - 1)}
-          >
-            <ChevronRight size={17} />
-          </button>
-          <button
-            aria-label="الصفحة التالية"
-            disabled={actualPage + 1 >= total}
-            onClick={() => setPage(actualPage + 1)}
-          >
-            <ChevronLeft size={17} />
-          </button>
+      {entries.length > 0 && (
+        <div className="register-head" aria-hidden="true">
+          <span>التاريخ والبيان</span>
+          <span>الحساب المدين</span>
+          <span>الحساب الدائن</span>
+          <span>المستندات</span>
+          <span>المبلغ</span>
+          <span />
         </div>
-      </div>
+      )}
       {!entries.length ? (
         <div className="empty">
           <p>لا توجد قيود مطابقة للبحث.</p>
@@ -211,7 +227,10 @@ export default function JournalList({
               )}
               <div className="journal-row-main">
                 <button className="journal-title" onClick={() => open(e)}>
-                  {e.date} — {journalLabel(e)}
+                  <span className="entry-reference">
+                    <bdi>{journalLabel(e)}</bdi>
+                    <time dateTime={e.date}>{e.date}</time>
+                  </span>
                   <strong>{e.description}</strong>
                 </button>
                 <div className="journal-row-meta">
@@ -245,16 +264,11 @@ export default function JournalList({
                       )}
                     </span>
                   )}
-                  {(docs.length > 0 || e.attachments?.length > 0) && (
-                    <button className="link" onClick={() => open(e)}>
-                      <Paperclip size={13} />
-                      {docs.length + (e.attachments?.length || 0)} مستند
-                    </button>
-                  )}
                 </div>
               </div>
               <div className="journal-accounts">
-                <div>
+                <div className="debit-side" role="group" aria-label="الحساب المدين">
+                  <small className="side-caption">مدين</small>
                   {debits.map((l, i) => (
                     <AccountChip
                       key={i}
@@ -264,8 +278,8 @@ export default function JournalList({
                     />
                   ))}
                 </div>
-                <ChevronLeft size={19} />
-                <div>
+                <div className="credit-side" role="group" aria-label="الحساب الدائن">
+                  <small className="side-caption">دائن</small>
                   {credits.map((l, i) => (
                     <AccountChip
                       key={i}
@@ -275,6 +289,20 @@ export default function JournalList({
                     />
                   ))}
                 </div>
+              </div>
+              <div className="entry-files">
+                {docs.length || e.attachments?.length ? (
+                  <button
+                    className="file-count"
+                    onClick={() => open(e)}
+                    aria-label={"عرض مستندات " + journalLabel(e)}
+                  >
+                    <Paperclip size={14} />
+                    {docs.length + (e.attachments?.length || 0)}
+                  </button>
+                ) : (
+                  <span aria-label="بدون مستندات">—</span>
+                )}
               </div>
               <div className="journal-row-total">
                 <strong>

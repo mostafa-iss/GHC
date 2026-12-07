@@ -1,3 +1,4 @@
+import { selectBySearch } from "../tests/support/selectBySearch.js";
 import { test, expect } from "../tests/support/browser.js";
 import { seed } from "../src/accounting.js";
 import ExcelJS from "exceljs";
@@ -157,7 +158,7 @@ test("invalid draft aborts entire batch; selecting one valid draft posts it and 
     .getByRole("navigation")
     .getByRole("button", { name: "القيود اليومية", exact: true })
     .click();
-  await page.getByLabel("حالة القيد", { exact: true }).selectOption("draft");
+  await selectBySearch(page, "حالة القيد", "مسودة");
   await page
     .getByLabel("نطاق تحديد القيود", { exact: true })
     .selectOption("all");

@@ -26,6 +26,8 @@ import BrandLogo from "./BrandLogo";
 
 export default function ChartOfAccounts({
   data,
+  filter,
+  setFilter,
   onAdd,
   onEdit,
   onDelete,
@@ -35,15 +37,13 @@ export default function ChartOfAccounts({
   busy,
 }) {
   const model = useMemo(() => chartModel(data), [data]);
-  const [selectedId, setSelectedId] = useState(""),
-    [expanded, setExpanded] = useState(
+  const { accountId: selectedId, from, to } = filter;
+  const [expanded, setExpanded] = useState(
       () => new Set((model.children.get("") || []).map((a) => a.id)),
     ),
     [search, setSearch] = useState(""),
     [showZero, setShowZero] = useState(true),
     [menu, setMenu] = useState(null),
-    [from, setFrom] = useState(""),
-    [to, setTo] = useState(""),
     [error, setError] = useState(""),
     [exporting, setExporting] = useState(false),
     [treeOpen, setTreeOpen] = useState(false);
@@ -93,11 +93,9 @@ export default function ChartOfAccounts({
     };
   }, [menu]);
   function select(a) {
-    setSelectedId(a?.id || "");
+    setFilter({ ...filter, accountId: a?.id || "", from: "", to: "" });
     setSearch("");
     setMenu(null);
-    setFrom("");
-    setTo("");
     setError("");
     setTreeOpen(false);
     setExpanded(
@@ -534,7 +532,9 @@ export default function ChartOfAccounts({
                     min="0001-01-01"
                     max="9999-12-31"
                     value={from}
-                    onChange={(e) => setFrom(e.target.value)}
+                    onChange={(e) =>
+                      setFilter({ ...filter, from: e.target.value })
+                    }
                   />
                 </label>
                 <label className="field">
@@ -545,13 +545,14 @@ export default function ChartOfAccounts({
                     min="0001-01-01"
                     max="9999-12-31"
                     value={to}
-                    onChange={(e) => setTo(e.target.value)}
+                    onChange={(e) =>
+                      setFilter({ ...filter, to: e.target.value })
+                    }
                   />
                 </label>
                 <button
                   onClick={() => {
-                    setFrom("");
-                    setTo("");
+                    setFilter({ ...filter, from: "", to: "" });
                   }}
                 >
                   كل الفترات

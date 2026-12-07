@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { Paperclip, Trash2, RefreshCw, FileText, Undo2 } from "lucide-react";
-import { Attachment } from "./AttachmentsPanel";
+import React, { useEffect, useRef, useState } from "react";
+import { Paperclip, Trash2, RefreshCw, Undo2 } from "lucide-react";
+import { attachmentAccept } from "./attachmentFormats.js";
+import { Attachment, AttachmentIcon } from "./AttachmentsPanel";
 import { validateAttachment } from "./attachments.js";
+import DocumentsField from "./DocumentsField";
 import { cloud } from "./store";
 function PendingFile({ file, onRemove, disabled }) {
   const [url, setUrl] = useState("");
@@ -15,7 +17,11 @@ function PendingFile({ file, onRemove, disabled }) {
     <div className="attachment-edit-item pending-file">
       <div className="attachment-card">
         <div className="attachment-preview">
-          {url ? <img src={url} alt={file.name} /> : <FileText size={42} />}
+          {url ? (
+            <img src={url} alt={file.name} />
+          ) : (
+            <AttachmentIcon name={file.name} />
+          )}
         </div>
         <div className="attachment-name">{file.name}</div>
         <small>جديد · جاهز للحفظ</small>
@@ -39,9 +45,15 @@ export default function AttachmentEditor({
   files,
   onAttachmentsChange,
   onFilesChange,
+  linksText,
+  onLinksChange,
   busy,
 }) {
   const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const depth = useRef(0);
+  const enabled = cloud && !busy;
+  const hasFiles = (event) => event.dataTransfer.types.includes("Files");
   const removed = (original || []).filter(
     (a) => !attachments.some((b) => b.path === a.path),
   );
@@ -50,7 +62,7 @@ export default function AttachmentEditor({
       selected.forEach(validateAttachment);
       if (!selected.length) return;
       setError("");
-      onFilesChange([...files, ...selected]);
+      onFilesChange((previous) => [...previous, ...selected]);
       if (replacing)
         onAttachmentsChange(
           attachments.filter((a) => a.path !== replacing.path),
@@ -66,9 +78,9 @@ export default function AttachmentEditor({
           <Paperclip size={19} />
           مرفقات القيد
         </h3>
-        <span>{attachments.length + files.length} مرفق</span>
+        <span>{attachments.length + files.length} ملف</span>
       </div>
-      <p>إضافة المرفقات وحذفها واستبدالها يتم عند حفظ القيد.</p>
+
       {error && (
         <div className="error" role="alert">
           {error}
@@ -90,7 +102,7 @@ export default function AttachmentEditor({
                   <input
                     type="file"
                     aria-label={"استبدال المرفق " + a.name}
-                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                    accept={attachmentAccept}
                     disabled={!cloud || busy}
                     onChange={(e) => {
                       add(Array.from(e.target.files || []), a);
@@ -142,25 +154,62 @@ export default function AttachmentEditor({
           ))}
         </div>
       )}
-      <label className="upload">
-        <Paperclip size={22} />
-        <strong>إضافة مرفقات</strong>
-        <span>
-          صور أو PDF · حتى 5 ميجابايت لكل ملف
-          {!cloud ? " · يتطلب الربط السحابي" : ""}
-        </span>
-        <input
-          aria-label="إضافة مرفقات القيد"
-          type="file"
-          multiple
-          accept="image/png,image/jpeg,image/webp,application/pdf"
-          disabled={!cloud || busy}
-          onChange={(e) => {
-            add(Array.from(e.target.files || []));
-            e.target.value = "";
+      <div className="attachment-sources">
+        <label
+          className={
+            "upload file-drop" + (dragging && enabled ? " dragging" : "")
+          }
+          onDragEnter={(event) => {
+            if (!hasFiles(event)) return;
+            event.preventDefault();
+            depth.current++;
+            setDragging(enabled);
           }}
+          onDragOver={(event) => {
+            if (!hasFiles(event)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = enabled ? "copy" : "none";
+          }}
+          onDragLeave={() => {
+            depth.current = Math.max(0, depth.current - 1);
+            if (!depth.current) setDragging(false);
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            depth.current = 0;
+            setDragging(false);
+            if (enabled && event.dataTransfer.files.length)
+              add(Array.from(event.dataTransfer.files));
+          }}
+        >
+          <Paperclip size={22} />
+          <strong>
+            {dragging && enabled
+              ? "أفلت الملفات هنا"
+              : "اسحب الملفات هنا أو اختر من الجهاز"}
+          </strong>
+          <span>
+            Excel، Word، PDF أو صور · 5 ميجابايت للملف
+            {!cloud ? " · يتطلب الربط السحابي" : ""}
+          </span>
+          <input
+            aria-label="إضافة مرفقات القيد"
+            type="file"
+            multiple
+            accept={attachmentAccept}
+            disabled={!cloud || busy}
+            onChange={(e) => {
+              add(Array.from(e.target.files || []));
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <DocumentsField
+          textValue={linksText}
+          onChange={onLinksChange}
+          busy={busy}
         />
-      </label>
+      </div>
     </section>
   );
 }

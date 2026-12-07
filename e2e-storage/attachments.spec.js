@@ -1,11 +1,12 @@
 import { test, expect } from "@playwright/test";
+import ExcelJS from "exceljs";
 import { seed } from "../src/accounting.js";
 const pdf = {
   name: "تجديد اقامة 3 أشهر.pdf",
   mimeType: "application/pdf",
   buffer: Buffer.from("%PDF-1.4\nexample"),
 };
-async function mockStorage(page) {
+async function mockStorage(page, { editExisting = true } = {}) {
   const data = seed();
   data.journalWorkflowVersion = 2;
   data.draftEntries = [
@@ -174,6 +175,7 @@ async function mockStorage(page) {
     .getByRole("navigation")
     .getByRole("button", { name: "القيود اليومية", exact: true })
     .click();
+  if (!editExisting) return server;
   await page
     .locator(".journal-title")
     .filter({ hasText: "مسودة اختبار المرفقات" })
@@ -233,13 +235,21 @@ test("Arabic PDF replacement, cancel, remove and re-open preserve original filen
     dialog.getByRole("link", { name: "فتح " + pdf.name, exact: true }),
   ).toHaveAttribute("href", /storage\/v1\/object\/sign/);
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-edit-attachments.png",
+    path: "/workspace/artifacts/ghc-edit-attachments.png",
     fullPage: true,
     animations: "disabled",
   });
-  await dialog
-    .getByLabel("إضافة مرفقات القيد", { exact: true })
-    .setInputFiles({ ...pdf, name: "ملف إضافي.pdf" });
+  const transfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["%PDF-1.4"], "ملف إضافي.pdf", { type: "application/pdf" }));
+    return data;
+  });
+  const drop = dialog.locator(".file-drop");
+  await drop.dispatchEvent("dragenter", { dataTransfer: transfer });
+  await expect(drop).toHaveClass(/dragging/);
+  await drop.dispatchEvent("drop", { dataTransfer: transfer });
+  await expect(drop).not.toHaveClass(/dragging/);
+  await transfer.dispose();
   await dialog
     .getByRole("button", {
       name: "إزالة الملف الجديد ملف إضافي.pdf",
@@ -286,3 +296,87 @@ test("upload and save failures retain the old attachment and allow retry without
   expect(server.data.draftEntries[0].attachments).toHaveLength(1);
   expect(server.data.draftEntries[0].attachments[0].name).toBe(pdf.name);
 });
+
+for (const withFile of [false, true]) {
+  test(
+    withFile
+      ? "post a new journal with an Excel workbook and a Drive link"
+      : "save a new Drive-only draft without uploading any object",
+    async ({ page }) => {
+      const server = await mockStorage(page, { editExisting: false });
+      const url =
+        "https://drive.google.com/file/d/fixture-receipt/view?usp=sharing";
+      const title = withFile ? "قيد ملف ورابط" : "مسودة برابط";
+      await page.getByRole("button", { name: "أضف قيد", exact: true }).click();
+      await page.getByLabel("بيان القيد", { exact: true }).fill(title);
+      const links = page.getByLabel("روابط مستندات Drive");
+      const fileField = page.getByLabel("إضافة مرفقات القيد", { exact: true });
+      await expect(fileField).toBeVisible();
+      if (withFile) {
+        const workbook = new ExcelJS.Workbook();
+        workbook.addWorksheet("المصروفات").addRow(["المبلغ", 100]);
+        await fileField.setInputFiles({
+          name: "كشف المصروفات.xlsx",
+          mimeType:
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
+        });
+        for (const [row, code, side] of [
+          [1, "1101", "مدين"],
+          [2, "4101", "دائن"],
+        ]) {
+          const account = page.getByRole("combobox", {
+            name: "حساب السطر " + row,
+            exact: true,
+          });
+          await account.fill(code);
+          await account.press("Enter");
+          await page
+            .locator(".entry-lines tbody tr")
+            .nth(row - 1)
+            .getByLabel(side, { exact: true })
+            .fill("100");
+        }
+      } else {
+        await links.fill("invalid-link");
+        await page
+          .getByRole("button", { name: "حفظ مسودة", exact: true })
+          .click();
+        await expect(links).toBeFocused();
+        expect(server.events).not.toContain("save-attempt");
+      }
+      await links.fill(url + "\n" + url);
+      await page
+        .getByRole("button", {
+          name: withFile ? "حفظ وترحيل" : "حفظ مسودة",
+          exact: true,
+        })
+        .click();
+      const row = page.locator(".journal-title").filter({ hasText: title });
+      await row.click();
+      const gallery = page.locator(".journal-attachments");
+      await expect(gallery.locator(".drive-card")).toHaveCount(1);
+      await expect(gallery.locator(".drive-card")).toHaveAttribute("href", url);
+      await expect(gallery.locator(".attachment-card")).toHaveCount(
+        withFile ? 1 : 0,
+      );
+      if (withFile) {
+        await expect(gallery.locator(".attachment-name").first()).toHaveText(
+          "كشف المصروفات.xlsx",
+        );
+        await expect(gallery.locator(".office-file")).toContainText("XLSX");
+        await expect(gallery.locator(".attachment-preview")).toHaveAttribute(
+          "href",
+          /attachment\.xlsx/,
+        );
+      }
+      const entry = (
+        withFile ? server.data.entries : server.data.draftEntries
+      ).find((e) => e.description === title);
+      expect(entry.documentLinks.map((link) => link.url)).toEqual([url]);
+      expect(
+        server.events.filter((event) => event.startsWith("upload:")),
+      ).toHaveLength(withFile ? 1 : 0);
+    },
+  );
+}

@@ -135,7 +135,9 @@ async function setup(page, role) {
     return reply([]);
   });
   await page.goto("/");
-  await page.getByLabel("البريد الإلكتروني", { exact: true }).fill(user.email);
+  await page
+    .getByLabel("البريد الإلكتروني", { exact: true })
+    .fill(user.email);
   await page
     .getByLabel("كلمة المرور", { exact: true })
     .fill("fixture-password");
@@ -174,6 +176,41 @@ test("accountant can post and return to draft but has no delete/reset/restore or
     page.getByRole("button", { name: "تحويل إلى مسودة", exact: true }),
   ).toBeVisible();
   expect(server.data.entries).toHaveLength(1);
+  const original = structuredClone(server.data.entries[0]);
+  const versionBeforeEdit = server.version;
+  const edit = page.getByRole("button", { name: "تعديل", exact: true });
+  const dialog = page.getByRole("dialog");
+  await edit.click();
+  await expect(
+    dialog.getByRole("button", { name: "حفظ التعديلات" }),
+  ).toBeDisabled();
+  await dialog.getByLabel("بيان القيد", { exact: true }).fill("تعديل ملغى");
+  await dialog.getByRole("button", { name: "إغلاق النافذة" }).click();
+  expect(server.data.entries[0]).toEqual(original);
+  expect(server.version).toBe(versionBeforeEdit);
+  expect(server.data.draftEntries).toHaveLength(0);
+  await edit.click();
+  await dialog.getByLabel("مدين", { exact: true }).first().fill("42");
+  await dialog.getByRole("button", { name: "حفظ التعديلات" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("غير متوازن");
+  expect(server.data.entries[0]).toEqual(original);
+  await dialog.getByLabel("دائن", { exact: true }).nth(1).fill("42");
+  await dialog.getByLabel("بيان القيد", { exact: true }).fill("تعديل معتمد");
+  await dialog.getByRole("button", { name: "حفظ التعديلات" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(server.data.entries).toHaveLength(1);
+  expect(
+    server.data.entries[0].lines.map(({ debit, credit }) => [debit, credit]),
+  ).toEqual([
+    [4200, 0],
+    [0, 4200],
+  ]);
+  expect(server.data.entries[0]).toMatchObject({
+    id: original.id,
+    number: original.number,
+    description: "تعديل معتمد",
+  });
+  expect(server.data.draftEntries).toHaveLength(0);
   await page.getByRole("button", { name: "سجل القيد", exact: true }).click();
   await expect(page.locator(".activity-log")).toContainText(
     "accountant@example.test",

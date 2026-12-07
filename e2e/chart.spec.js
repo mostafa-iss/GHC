@@ -81,7 +81,7 @@ test("chart folders, search, running ledger, linked journals, export, account ed
   });
   await expect(asset.locator(".chart-balance")).toContainText("75.00");
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-chart-home.png",
+    path: "/workspace/artifacts/ghc-chart-home.png",
     fullPage: true,
     animations: "disabled",
   });
@@ -123,7 +123,7 @@ test("chart folders, search, running ledger, linked journals, export, account ed
         Math.min(...positions.map((p) => p[key])),
     ).toBeLessThan(1);
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-chart-alignment.png",
+    path: "/workspace/artifacts/ghc-chart-alignment.png",
     fullPage: true,
     animations: "disabled",
   });
@@ -154,7 +154,7 @@ test("chart folders, search, running ledger, linked journals, export, account ed
   await expect(page.locator(".chart-ledger tfoot")).toContainText("75.00");
   await page.getByRole("button", { name: "كل الفترات", exact: true }).click();
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-chart-ledger.png",
+    path: "/workspace/artifacts/ghc-chart-ledger.png",
     fullPage: true,
     animations: "disabled",
   });
@@ -162,7 +162,7 @@ test("chart folders, search, running ledger, linked journals, export, account ed
   await expect(
     page.getByRole("combobox", { name: "حساب السطر 1" }),
   ).toHaveValue(/بنك تجريبي/);
-  await page.getByRole("dialog").getByRole("button", { name: "إغلاق" }).click();
+  await page.getByRole("button", { name: "رجوع", exact: true }).click();
   await page
     .locator(".chart-ledger")
     .getByRole("button", { name: "#2", exact: true })
@@ -178,7 +178,7 @@ test("chart folders, search, running ledger, linked journals, export, account ed
     .click();
   await expect(
     page.getByRole("dialog").getByLabel("الحساب الرئيسي", { exact: true }),
-  ).toHaveValue("expense");
+  ).toHaveValue(/المصروفات/);
   await page
     .getByRole("dialog")
     .getByLabel("الاسم", { exact: true })
@@ -223,7 +223,7 @@ test("chart folders, search, running ledger, linked journals, export, account ed
     ),
   ).toBe(true);
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-chart-mobile.png",
+    path: "/workspace/artifacts/ghc-chart-mobile.png",
     fullPage: true,
     animations: "disabled",
   });

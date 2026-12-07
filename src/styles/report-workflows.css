@@ -1,0 +1,566 @@
+.income-view {
+  display: grid;
+  gap: 20px;
+}
+.income-controls {
+  padding: 22px 24px;
+}
+.income-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.income-toolbar h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.income-toolbar p {
+  color: var(--muted);
+  margin: 4px 0 18px;
+  font-size: 12px;
+}
+.income-modes {
+  display: flex;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  padding: 4px;
+  border-radius: 10px;
+}
+.income-modes button {
+  border: 0;
+  background: transparent;
+  padding: 7px 16px;
+  min-height: 34px;
+}
+.income-modes button[aria-pressed="true"] {
+  color: var(--accent);
+  background: white;
+  box-shadow: 0 1px 4px #102d5410;
+}
+.income-actions {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.income-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-secondary);
+}
+.income-check input {
+  width: 16px;
+  min-height: 16px;
+  accent-color: var(--accent);
+}
+.income-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.income-summary .card {
+  margin: 0;
+  padding: 20px 24px;
+  display: grid;
+  gap: 8px;
+}
+.income-summary span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.income-summary strong {
+  font-size: 25px;
+  text-align: start;
+  color: var(--text);
+}
+.income-summary small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.income-summary .income-net {
+  background: #edf3fb;
+  border-color: #d5e3f5;
+}
+.income-net strong {
+  color: var(--accent);
+}
+.income-paper {
+  padding: 0;
+  overflow: hidden;
+}
+.income-paper .report-title {
+  padding: 28px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.income-paper .report-title h2 {
+  margin: 6px 0;
+  font-size: 24px;
+}
+.income-eyebrow {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.income-currency {
+  color: var(--muted);
+  font-size: 11px;
+}
+.income-scroll {
+  max-height: 65vh;
+  position: relative;
+}
+.income-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  table-layout: auto;
+}
+.income-table th,
+.income-table td {
+  min-width: 152px;
+  padding: 15px 20px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.income-table th:first-child {
+  min-width: 280px;
+  max-width: 340px;
+  white-space: normal;
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: white;
+  text-align: right;
+  border-left: 1px solid var(--border);
+}
+.income-table thead th {
+  position: sticky;
+  top: 0;
+  background: #f5f7fa;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  z-index: 3;
+  text-align: right;
+}
+.income-table thead th:first-child {
+  background: #f5f7fa;
+  z-index: 4;
+}
+.income-table .numeric {
+  text-align: right;
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+  font-family: "Cairo", sans-serif;
+}
+.income-table .income-total {
+  background: #f7f9fc;
+  font-weight: 700;
+  border-right: 1px solid var(--border);
+}
+.income-table .income-section th,
+.income-table .income-section td {
+  background: #edf3fb;
+  color: var(--accent);
+  font-weight: 700;
+}
+.income-section button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  min-height: 24px;
+}
+.income-section small {
+  color: var(--muted);
+  margin-right: 8px;
+  font-weight: 400;
+}
+.income-code {
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 42px;
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+}
+.income-table .link {
+  display: inline-flex;
+  text-align: right;
+  color: var(--text);
+  font-weight: 400;
+  gap: 14px;
+}
+.income-table .link:hover {
+  color: var(--accent);
+}
+.income-subtotal th,
+.income-subtotal td {
+  font-weight: 700;
+  background: #fafbfd !important;
+}
+.income-table tfoot th,
+.income-table tfoot td {
+  background: #102d54 !important;
+  color: white;
+  font-weight: 700;
+  border: 0;
+}
+.income-table tfoot {
+  position: static;
+}
+.income-footnote {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 18px 24px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.income-empty {
+  padding: 18px 24px;
+  color: var(--muted);
+}
+.income-collapsed,
+.income-print-label {
+  display: none;
+}
+@media (max-width: 760px) {
+  .income-summary {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .income-summary .card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 18px;
+  }
+  .income-summary strong {
+    font-size: 20px;
+  }
+  .income-controls {
+    padding: 18px;
+  }
+  .income-modes {
+    width: 100%;
+  }
+  .income-modes button {
+    flex: 1;
+  }
+  .income-table th:first-child {
+    min-width: 190px;
+    max-width: 210px;
+  }
+  .income-table th,
+  .income-table td {
+    padding: 12px;
+  }
+}
+@media print {
+  .income-controls,
+  .income-summary,
+  .income-empty {
+    display: none !important;
+  }
+  .income-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .income-table {
+    width: 100%;
+    table-layout: fixed;
+    font-size: 8px;
+  }
+  .income-table th,
+  .income-table td {
+    min-width: 0;
+    white-space: normal;
+    padding: 6px 4px;
+    overflow-wrap: anywhere;
+  }
+  .income-table th:first-child {
+    position: static;
+    min-width: 0;
+    width: 20%;
+  }
+  .income-table thead th {
+    position: static;
+  }
+  .income-table thead {
+    display: table-header-group;
+  }
+  .income-table tr {
+    break-inside: avoid;
+  }
+  .income-table .link {
+    display: flex !important;
+    font-size: inherit;
+  }
+  .income-section button {
+    display: none !important;
+  }
+  .income-print-label {
+    display: inline;
+  }
+  .income-collapsed {
+    display: table-row;
+  }
+  .income-table th,
+  .income-table td {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .income-footnote {
+    padding: 12px 0;
+  }
+}
+
+.accountant button.danger,
+.accountant [title*="حذف"] {
+  display: none !important;
+}
+.device-secondary {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.devices-panel .card-title h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.devices-panel td {
+  vertical-align: top;
+  min-width: 150px;
+}
+.devices-panel details {
+  font-size: 11px;
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+
+.accountant [aria-label^="حذف"] {
+  display: none !important;
+}
+
+/* Editing a draft's lines/files is allowed; removing whole stored records is not. */
+.accountant .modal-backdrop button.danger,
+.accountant .modal-backdrop [title*="حذف"],
+.accountant .modal-backdrop [aria-label^="حذف"] {
+  display: inline-flex !important;
+}
+.devices-panel > p {
+  margin: 16px 24px;
+}
+
+.line-order {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.line-order-buttons {
+  display: flex;
+  gap: 2px;
+}
+.line-order-buttons button.icon {
+  width: 26px;
+  min-width: 26px;
+  min-height: 30px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.line-order-buttons button.icon:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.entry-lines.has-row-order th:first-child,
+.entry-lines.has-row-order td:first-child {
+  width: 96px;
+  min-width: 96px;
+}
+.order-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media print {
+  .line-order-buttons,
+  .order-announcement {
+    display: none !important;
+  }
+}
+.journal-sort-controls {
+  margin: 0 0 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.journal-sort-fields {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.journal-sort-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.journal-sort-fields label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.journal-sort-fields select {
+  width: auto;
+  min-width: 190px;
+  padding: 7px 12px;
+  min-height: 38px;
+}
+.journal-sort-controls p {
+  color: var(--muted);
+  margin: 10px 0 0;
+  font-size: 11px;
+}
+.journal-created-at {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .journal-sort-controls {
+    padding: 14px;
+  }
+  .journal-sort-fields {
+    gap: 10px;
+  }
+  .journal-sort-label {
+    width: 100%;
+  }
+  .journal-sort-fields label {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+  .journal-sort-fields select {
+    min-width: 0;
+    width: 72%;
+  }
+}
+@media print {
+  .journal-sort-controls {
+    display: none !important;
+  }
+}
+.journal-selection-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.journal-selection-toolbar select {
+  width: auto;
+  min-width: 160px;
+  max-width: 100%;
+}
+.journal-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.journal-check input,
+.journal-select-row {
+  width: 17px;
+  min-height: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.journal-row.has-selection {
+  position: relative;
+  padding-inline-start: 46px;
+}
+.journal-select-row {
+  position: absolute;
+  inset-inline-start: 16px;
+  top: 25px;
+}
+.journal-row.is-selected {
+  background: #edf3fb;
+  box-shadow: inset -3px 0 var(--accent);
+}
+.activity-note,
+.activity-legacy {
+  padding: 12px 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.activity-log small {
+  display: block;
+  color: var(--muted);
+}
+.activity-user {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.activity-log td {
+  vertical-align: top;
+  min-width: 140px;
+}
+.batch-journal-print {
+  display: none;
+}
+@media (max-width: 760px) {
+  .journal-selection-toolbar {
+    padding: 12px;
+    gap: 8px;
+  }
+  .journal-selection-toolbar select {
+    min-width: 0;
+    flex: 1 1 45%;
+  }
+  .journal-row.has-selection {
+    padding-inline-start: 34px;
+  }
+  .journal-select-row {
+    inset-inline-start: 9px;
+  }
+}
+@media print {
+  .journal-selection-toolbar,
+  .journal-select-row {
+    display: none !important;
+  }
+  body.printing-journals > :not(.batch-journal-print) {
+    display: none !important;
+  }
+  body.printing-journals .batch-journal-print {
+    display: block !important;
+  }
+  .batch-print-entry {
+    break-after: page;
+    padding: 8mm;
+  }
+  .batch-print-entry:last-child {
+    break-after: auto;
+  }
+  .batch-print-entry tr {
+    break-inside: avoid;
+  }
+}

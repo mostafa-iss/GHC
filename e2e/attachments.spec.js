@@ -64,14 +64,11 @@ test("uploaded file and supplied Google Drive logo share one attachment gallery 
   expect(Math.abs(file.y - drive.y)).toBeLessThan(1);
   expect(Math.abs(file.x - drive.x)).toBeGreaterThan(100);
   await page.screenshot({
-    path: "/workspace/artifacts/ghaith-merged-attachments.png",
+    path: "/workspace/artifacts/ghc-merged-attachments.png",
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator("aside")).toHaveCSS(
-    "transform",
-    "matrix(1, 0, 0, 1, 210, 0)",
-  );
+  await expect(page.locator("#main-sidebar")).toBeHidden();
   const mFile = await gallery.locator(".attachment-card").boundingBox(),
     mDrive = await gallery.locator(".drive-card").boundingBox();
   expect(Math.abs(mFile.y - mDrive.y)).toBeLessThan(1);

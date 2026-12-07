@@ -15,6 +15,8 @@ export function allJournals(data) {
 export function normalizeSearch(v) {
   return String(v ?? "")
     .normalize("NFKC")
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
     .replace(/[\u064b-\u065f\u0670\u0640]/g, "")
     .replace(/[أإآ]/g, "ا")
     .replace(/ى/g, "ي")
@@ -137,13 +139,35 @@ export function validateDraft(entry, accounts, centers) {
   }
   return true;
 }
-export function saveJournal(data, input, { post = false } = {}) {
+export function saveJournal(
+  data,
+  input,
+  { post = false, editPosted = false } = {},
+) {
   const entry = structuredClone(input);
   delete entry.status;
   entry.id ||= crypto.randomUUID();
-  entry.createdAt ||= new Date().toISOString();
   const existing = data.entries.find((e) => e.id === entry.id);
-  if (existing) throw Error("حوّل القيد إلى مسودة قبل التعديل");
+  if (editPosted) {
+    if (!post || !existing || journalStatus(data, existing) !== "posted")
+      throw Error("تغيّرت حالة القيد. أعد فتحه قبل التعديل.");
+    validateEntry(entry, data.accounts, data.centers);
+    entry.number = existing.number;
+    return {
+      ...data,
+      entries: data.entries.map((item) =>
+        item.id === existing.id ? entry : item,
+      ),
+      journalEvents: event(
+        data,
+        entry.id,
+        "تعديل قيد مرحّل",
+        entry.description,
+      ),
+    };
+  }
+  if (existing) throw Error("القيد موجود بالفعل");
+  entry.createdAt ||= new Date().toISOString();
   let drafts = [...(data.draftEntries || [])];
   const oldDraft = drafts.find((e) => e.id === entry.id);
   const lifecycle = { ...(data.entryLifecycle || {}) };
@@ -252,17 +276,5 @@ export function changeJournalState(data, id, action) {
       0,
     ),
     journalEvents: event(data, id, label, entry.description),
-  };
-}
-export function resetJournals(data) {
-  return {
-    ...data,
-    entries: [],
-    draftEntries: [],
-    entryLifecycle: {},
-    entryDocuments: {},
-    entryNumberSequence: 0,
-    draftNumberSequence: 0,
-    journalEvents: event(data, "*", "حذف جميع القيود"),
   };
 }

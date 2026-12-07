@@ -1,22 +1,23 @@
 import { allJournals, saveJournal } from "./journals.js";
-const extensions = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "application/pdf": "pdf",
-};
+import {
+  attachmentFormat,
+  officeExtension,
+  verifyOffice,
+} from "./attachmentFormats.js";
 export function validateAttachment(file) {
-  if (!Object.hasOwn(extensions, file.type))
-    throw Error("المرفقات: PDF أو صور JPG وPNG وWebP فقط");
+  attachmentFormat(file);
   if (file.size > 5 * 1024 * 1024) throw Error("الحد الأقصى للمرفق 5 ميجابايت");
 }
 export async function uploadAttachment(file, bucket) {
   validateAttachment(file);
+  const { ext, mime } = attachmentFormat(file);
+  if (officeExtension(file.name))
+    verifyOffice(new Uint8Array(await file.arrayBuffer()), ext);
   // Object keys are ASCII; the original Unicode name is retained for display.
-  const path = crypto.randomUUID() + "/attachment." + extensions[file.type];
-  const { error } = await bucket.upload(path, file, { contentType: file.type });
+  const path = crypto.randomUUID() + "/attachment." + ext;
+  const { error } = await bucket.upload(path, file, { contentType: mime });
   if (error) throw error;
-  return { path, name: file.name, mimeType: file.type, size: file.size };
+  return { path, name: file.name, mimeType: mime, size: file.size };
 }
 export function orphanAttachmentPaths(data, candidates) {
   const used = new Set(

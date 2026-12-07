@@ -49,3 +49,11 @@ VITE_SUPABASE_ANON_KEY=<public publishable key>
 ## صلاحيات الحسابات ومتابعة الأجهزة
 
 بعد التأسيس وإضافة الشجرة، فعّل [ترقية الحسابات والجلسات](ACCESS-SETUP.md) باستخدام `supabase/migrations/003_roles_and_sessions.sql`. الحساب الحالي أدمن، وحساب المحاسبين يسجل ويرحّل ويعدّل المسودات دون الحذف أو الاسترجاع. تحديث GitHub وحده لا يطبّق SQL على Supabase.
+
+## تحديث المشروع القائم
+
+بعد ترقية [سجل النشاط 004](ACTIVITY-SETUP.md)، شغّل في SQL Editor بقاعدة GHC بالترتيب:
+
+1. [005_office_attachments.sql](supabase/migrations/005_office_attachments.sql) لإضافة أنواع الملفات إلى قائمة المرفقات المسموحة.
+2. [006_edit_posted_journals.sql](supabase/migrations/006_edit_posted_journals.sql) لحفظ تعديل القيد المُرحّل بنفس رقمه وتسجيله في سجل النشاط.
+3. انشر الواجهة على مشروع Cloudflare الخاص بالأكاديمية.
