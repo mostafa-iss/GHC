@@ -1,0 +1,52 @@
+name: Sync GHC to Cloudflare repository
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-ghc-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'mostafaelramady05/GHC' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+    steps:
+      - name: Fetch the production branch
+        env:
+          GIT_PASSWORD: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          askpass="$RUNNER_TEMP/ghc-git-askpass"
+          cat > "$askpass" <<'SH'
+          #!/bin/sh
+          printf '%s\n' "$GIT_PASSWORD"
+          SH
+          chmod 700 "$askpass"
+          echo "GIT_ASKPASS=$askpass" >> "$GITHUB_ENV"
+          git init --bare .
+          GIT_ASKPASS="$askpass" git fetch --no-tags \
+            https://x-access-token@github.com/mostafaelramady05/GHC.git \
+            refs/heads/main:refs/heads/publish
+
+      - name: Fast-forward the Cloudflare repository
+        env:
+          GIT_PASSWORD: ${{ secrets.GHC_MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GIT_PASSWORD" ]]; then
+            echo "::error::Add the GHC_MIRROR_TOKEN repository secret, then rerun this workflow."
+            exit 1
+          fi
+          target=https://x-access-token@github.com/mostafa-iss/GHC.git
+          git push "$target" refs/heads/publish:refs/heads/main
+          echo "Published $(git rev-parse refs/heads/publish) to mostafa-iss/GHC main" >> "$GITHUB_STEP_SUMMARY"
