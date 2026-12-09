@@ -1,3 +1,4 @@
+import { addAmounts } from "./amounts.js";
 import { reportRows } from "./accounting.js";
 export function balanceSheet(data, to) {
   const rows = reportRows(data, { to });
@@ -17,17 +18,23 @@ export function balanceSheet(data, to) {
   }));
   const result = rows
     .filter((r) => ["revenue", "expense"].includes(r.type))
-    .reduce((sum, r) => sum - r.closing, 0);
+    .reduce((sum, r) => addAmounts(sum, -r.closing), 0);
   for (const section of sections)
-    section.total = section.rows.reduce((sum, r) => sum + r.amount, 0);
+    section.total = section.rows.reduce(
+      (sum, r) => addAmounts(sum, r.amount),
+      0,
+    );
   const [assets, liabilities, equity] = sections;
   return {
     sections,
     result,
     assets: assets.total,
     liabilities: liabilities.total,
-    equity: equity.total + result,
-    difference: assets.total - liabilities.total - equity.total - result,
+    equity: addAmounts(equity.total, result),
+    difference: addAmounts(
+      addAmounts(addAmounts(assets.total, -liabilities.total), -equity.total),
+      -result,
+    ),
   };
 }
 export function isReportMonth(value) {
@@ -64,20 +71,22 @@ export function monthlyComparison(data, first, second, centerId = "") {
     const rows = reportRows(data, { ...monthBounds(month), centerId });
     const revenue = rows
       .filter((r) => r.type === "revenue")
-      .reduce((s, r) => s + r.credit - r.debit, 0);
+      .reduce((s, r) => addAmounts(addAmounts(s, r.credit), -r.debit), 0);
     const expense = rows
       .filter((r) => r.type === "expense")
-      .reduce((s, r) => s + r.debit - r.credit, 0);
-    return { revenue, expense, net: revenue - expense, rows };
+      .reduce((s, r) => addAmounts(addAmounts(s, r.debit), -r.credit), 0);
+    return { revenue, expense, net: addAmounts(revenue, -expense), rows };
   };
   const a = period(first),
     b = period(second);
   const change = (current, previous) => ({
     current,
     previous,
-    change: current - previous,
+    change: addAmounts(current, -previous),
     percent:
-      previous === 0 ? null : ((current - previous) / Math.abs(previous)) * 100,
+      previous === 0
+        ? null
+        : (addAmounts(current, -previous) / Math.abs(previous)) * 100,
   });
   return {
     summary: [
@@ -98,8 +107,8 @@ export function monthlyComparison(data, first, second, centerId = "") {
         return {
           ...r,
           ...change(
-            sign * (r.debit - r.credit),
-            sign * (old.debit - old.credit),
+            sign * addAmounts(r.debit, -r.credit),
+            sign * addAmounts(old.debit, -old.credit),
           ),
         };
       }),

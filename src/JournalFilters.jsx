@@ -173,7 +173,7 @@ export default function JournalFilters({ filter, setFilter, data }) {
                     aria-label="المبلغ أكبر من"
                     type="number"
                     min="0"
-                    step="0.01"
+                    step="any"
                     value={filter.minAmount || ""}
                     onChange={(e) => set("minAmount", e.target.value)}
                   />
@@ -184,7 +184,7 @@ export default function JournalFilters({ filter, setFilter, data }) {
                     aria-label="المبلغ أقل من"
                     type="number"
                     min="0"
-                    step="0.01"
+                    step="any"
                     value={filter.maxAmount || ""}
                     onChange={(e) => set("maxAmount", e.target.value)}
                   />

@@ -1,3 +1,4 @@
+import { addAmounts } from "./amounts.js";
 import React, { useMemo, useState } from "react";
 import {
   Landmark,
@@ -70,7 +71,7 @@ export default function FinancePanel({
   );
   const opening = allMovements
     .filter((r) => from && r.date < from && (!to || r.date <= to))
-    .reduce((s, r) => s + r.debit - r.credit, 0);
+    .reduce((s, r) => addAmounts(addAmounts(s, r.debit), -r.credit), 0);
   const closing = movements.at(-1)?.balance ?? opening;
   async function save(e) {
     e.preventDefault();

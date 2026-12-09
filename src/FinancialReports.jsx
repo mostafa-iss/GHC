@@ -1,3 +1,4 @@
+import { addAmounts, riyals } from "./amounts.js";
 import SearchSelect from "./SearchSelect";
 import React, { useMemo, useState } from "react";
 import { Download, Printer, CheckCircle2, AlertCircle } from "lucide-react";
@@ -58,19 +59,23 @@ export default function FinancialReports({ kind, data, onAccountOpen }) {
         for (const section of balance.sections) {
           rows.push(["", types[section.type], ""]);
           rows.push(
-            ...section.rows.map((r) => [r.code, r.name, r.amount / 100]),
+            ...section.rows.map((r) => [r.code, r.name, riyals(r.amount)]),
           );
-          rows.push(["", "إجمالي " + types[section.type], section.total / 100]);
+          rows.push([
+            "",
+            "إجمالي " + types[section.type],
+            riyals(section.total),
+          ]);
         }
         rows.push(
-          ["", "نتيجة النشاط غير المقفلة", balance.result / 100],
-          ["", "حقوق الملكية شاملة نتيجة النشاط", balance.equity / 100],
+          ["", "نتيجة النشاط غير المقفلة", riyals(balance.result)],
+          ["", "حقوق الملكية شاملة نتيجة النشاط", riyals(balance.equity)],
           [
             "",
             "الالتزامات وحقوق الملكية",
-            (balance.liabilities + balance.equity) / 100,
+            riyals(addAmounts(balance.liabilities, balance.equity)),
           ],
-          ["", "فرق الميزانية", balance.difference / 100],
+          ["", "فرق الميزانية", riyals(balance.difference)],
         );
       } else {
         headers = [
@@ -85,17 +90,17 @@ export default function FinancialReports({ kind, data, onAccountOpen }) {
           ...comparison.summary.map((r) => [
             "",
             r.label,
-            r.current / 100,
-            r.previous / 100,
-            r.change / 100,
+            riyals(r.current),
+            riyals(r.previous),
+            riyals(r.change),
             percent(r),
           ]),
           ...comparison.accounts.map((r) => [
             r.code,
             r.name,
-            r.current / 100,
-            r.previous / 100,
-            r.change / 100,
+            riyals(r.current),
+            riyals(r.previous),
+            riyals(r.change),
             percent(r),
           ]),
         ];
@@ -274,7 +279,7 @@ export default function FinancialReports({ kind, data, onAccountOpen }) {
               <div className="net-income">
                 <strong>الالتزامات وحقوق الملكية</strong>
                 <strong className="numeric">
-                  {money(balance.liabilities + balance.equity)} ر.س
+                  {money(addAmounts(balance.liabilities, balance.equity))} ر.س
                 </strong>
               </div>
               <div

@@ -102,7 +102,7 @@ export function addReportTable(sheet, headers, rows, { startRow = 10 } = {}) {
         typeof cell.value === "number" &&
         headers[col - 1]?.match(/مدين|دائن|رصيد|مبلغ|قيمة|إجمالي|صافي/)
       )
-        cell.numFmt = "#,##0.00;[Red](#,##0.00)";
+        cell.numFmt = "#,##0.00####;[Red](#,##0.00####)";
       if (isTotal || isSection) {
         cell.font = {
           name: "Cairo",

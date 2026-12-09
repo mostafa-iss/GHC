@@ -32,8 +32,11 @@ test("Daftra journal workspace: draft, post, Arabic title/account search, full d
     .getByRole("listbox")
     .getByRole("option", { name: /إيرادات الدورات/ })
     .click();
-  await rows.nth(0).getByLabel("مدين", { exact: true }).fill("500");
-  await rows.nth(1).getByLabel("دائن", { exact: true }).fill("500");
+  await rows.nth(0).getByLabel("مدين", { exact: true }).fill("83.333");
+  await rows.nth(1).getByLabel("دائن", { exact: true }).fill("83.333");
+  await rows.nth(1).getByLabel("دائن", { exact: true }).fill("83.334");
+  await expect(page.locator(".entry-tools")).toContainText("0.001");
+  await rows.nth(1).getByLabel("دائن", { exact: true }).fill("83.333");
   await page.getByRole("button", { name: "حفظ مسودة", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".journal-row")).toHaveCount(1);
@@ -57,18 +60,21 @@ test("Daftra journal workspace: draft, post, Arabic title/account search, full d
     fullPage: true,
   });
   await page.locator(".journal-title").click();
-  await expect(page.locator(".journal-paper-table")).toContainText("500.00");
+  await expect(page.locator(".journal-paper-table")).toContainText("83.33");
   await expect(
     page.getByRole("heading", { name: "مرفقات القيد", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "ترحيل القيد", exact: true }).click();
   await expect(page.locator(".journal-detail-heading")).toContainText("مرحّل");
+  await page.getByRole("button", { name: "تعديل", exact: true }).click();
+  await expect(rows.nth(0).getByLabel("مدين", { exact: true })).toHaveValue("83.333");
+  await page.getByRole("button", { name: "إغلاق النافذة" }).click();
   await page.screenshot({
     path: "/workspace/artifacts/ghc-journal-detail-new.png",
     fullPage: true,
   });
   await page.getByRole("button", { name: "قائمة الدخل", exact: true }).click();
-  await expect(page.locator(".net-income")).toContainText("500.00");
+  await expect(page.locator(".net-income")).toContainText("83.33");
   await page
     .getByRole("button", { name: "القيود اليومية", exact: true })
     .click();
@@ -79,6 +85,8 @@ test("Daftra journal workspace: draft, post, Arabic title/account search, full d
   await w.xlsx.load(readFileSync(await file.path()));
   const s = w.getWorksheet("اليومية");
   expect(s.getRow(10).getCell(2).value).toBe("مدين");
+  expect(s.getCell("B11").value).toBe(83.333);
+  expect(s.getCell("C12").value).toBe(83.333);
   expect(s.getRow(11).getCell(5).value).toBe("الصندوق");
   expect(w.getWorksheet("دليل الحسابات")).toBeTruthy();
   await page.locator(".journal-title").click();

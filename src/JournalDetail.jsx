@@ -1,3 +1,4 @@
+import { addAmounts } from "./amounts.js";
 import ActivityLog from "./ActivityLog.jsx";
 import React, { useState } from "react";
 import {
@@ -35,8 +36,8 @@ export default function JournalDetail({
 }) {
   const [tab, setTab] = useState("entry");
   const account = (id) => data.accounts.find((a) => a.id === id);
-  const d = entry.lines.reduce((s, l) => s + (l.debit || 0), 0),
-    c = entry.lines.reduce((s, l) => s + (l.credit || 0), 0);
+  const d = entry.lines.reduce((s, l) => addAmounts(s, l.debit || 0), 0),
+    c = entry.lines.reduce((s, l) => addAmounts(s, l.credit || 0), 0);
   return (
     <div className="journal-detail">
       <div className="journal-detail-heading">
@@ -205,8 +206,8 @@ export default function JournalDetail({
               </div>
               {d !== c && (
                 <p className="paper-warning">
-                  فرق القيد: {money(Math.abs(d - c))} ر.س — يلزم توازنه قبل
-                  الترحيل.
+                  فرق القيد: {money(Math.abs(addAmounts(d, -c)))} ر.س — يلزم
+                  توازنه قبل الترحيل.
                 </p>
               )}
             </div>

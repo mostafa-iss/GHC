@@ -1,3 +1,4 @@
+import { addAmounts, riyals } from "./amounts.js";
 import { descendants, postedEntries } from "./accounting.js";
 import { isReportDate } from "./financialReports.js";
 
@@ -32,12 +33,15 @@ export function ledgerReport(data, filter = {}) {
       const group = byId.get(l.accountId);
       if (!group || (filter.centerId && l.centerId !== filter.centerId))
         continue;
-      group.closing += l.debit - l.credit;
+      group.closing = addAmounts(group.closing, addAmounts(l.debit, -l.credit));
       if (filter.from && e.date < filter.from)
-        group.opening += l.debit - l.credit;
+        group.opening = addAmounts(
+          group.opening,
+          addAmounts(l.debit, -l.credit),
+        );
       else {
-        group.debit += l.debit;
-        group.credit += l.credit;
+        group.debit = addAmounts(group.debit, l.debit);
+        group.credit = addAmounts(group.credit, l.credit);
         group.rows.push({
           ...l,
           entryId: e.id,
@@ -54,12 +58,12 @@ export function ledgerReport(data, filter = {}) {
   );
   const totals = groups.reduce(
     (t, g) => ({
-      debit: t.debit + g.debit,
-      credit: t.credit + g.credit,
-      openingDebit: t.openingDebit + Math.max(g.opening, 0),
-      openingCredit: t.openingCredit + Math.max(-g.opening, 0),
-      closingDebit: t.closingDebit + Math.max(g.closing, 0),
-      closingCredit: t.closingCredit + Math.max(-g.closing, 0),
+      debit: addAmounts(t.debit, g.debit),
+      credit: addAmounts(t.credit, g.credit),
+      openingDebit: addAmounts(t.openingDebit, Math.max(g.opening, 0)),
+      openingCredit: addAmounts(t.openingCredit, Math.max(-g.opening, 0)),
+      closingDebit: addAmounts(t.closingDebit, Math.max(g.closing, 0)),
+      closingCredit: addAmounts(t.closingCredit, Math.max(-g.closing, 0)),
       count: t.count + g.rows.length,
     }),
     {
@@ -97,8 +101,8 @@ export function ledgerExportRows(report, centers = []) {
       "",
       "",
       "",
-      Math.max(g.opening, 0) / 100,
-      Math.max(-g.opening, 0) / 100,
+      riyals(Math.max(g.opening, 0)),
+      riyals(Math.max(-g.opening, 0)),
     ]);
     rows.push(
       ...g.rows.map((r) => [
@@ -107,10 +111,10 @@ export function ledgerExportRows(report, centers = []) {
         r.number,
         r.description,
         centers.find((c) => c.id === r.centerId)?.name || "—",
-        r.debit / 100,
-        r.credit / 100,
-        Math.max(r.balance, 0) / 100,
-        Math.max(-r.balance, 0) / 100,
+        riyals(r.debit),
+        riyals(r.credit),
+        riyals(Math.max(r.balance, 0)),
+        riyals(Math.max(-r.balance, 0)),
       ]),
     );
     rows.push([
@@ -119,10 +123,10 @@ export function ledgerExportRows(report, centers = []) {
       "",
       "المجموع",
       "",
-      g.debit / 100,
-      g.credit / 100,
-      Math.max(g.closing, 0) / 100,
-      Math.max(-g.closing, 0) / 100,
+      riyals(g.debit),
+      riyals(g.credit),
+      riyals(Math.max(g.closing, 0)),
+      riyals(Math.max(-g.closing, 0)),
     ]);
   }
   const t = report.totals;
@@ -132,10 +136,10 @@ export function ledgerExportRows(report, centers = []) {
     "",
     "الإجمالي (SAR)",
     "",
-    t.debit / 100,
-    t.credit / 100,
-    t.closingDebit / 100,
-    t.closingCredit / 100,
+    riyals(t.debit),
+    riyals(t.credit),
+    riyals(t.closingDebit),
+    riyals(t.closingCredit),
   ]);
   return rows;
 }

@@ -1,3 +1,4 @@
+import { addAmounts, cents, riyals } from "./amounts.js";
 import { mergeDocuments, entryDocuments } from "./documents.js";
 import { brandedWorkbook, addReportTable, saveWorkbook } from "./exports.js";
 import { types, validateEntry, postingAccounts } from "./accounting.js";
@@ -425,14 +426,8 @@ function dateString(v) {
   throw Error("تاريخ مفقود أو غير صالح");
 }
 function amount(v) {
-  if (v == null || v === "") return { raw: 0, cents: 0, rounded: false };
-  const str = typeof v === "string" ? v.replace(/,/g, "").trim() : String(v);
-  if (!/^\d+(\.\d+)?$/.test(str)) throw Error("مبلغ غير صالح أو سالب");
-  const n = Number(str);
-  if (!Number.isFinite(n) || !Number.isSafeInteger(Math.round(n * 100)))
-    throw Error("المبلغ أكبر من الحد المسموح");
-  const c = Math.round((n + Number.EPSILON) * 100);
-  return { raw: n, cents: c, rounded: Math.abs(c / 100 - n) > 1e-8 };
+  if (v == null || v === "") return 0;
+  return cents(String(v).replace(/,/g, "").trim());
 }
 async function digest(v) {
   return [
@@ -492,14 +487,12 @@ export async function importPlan(
     groupsOut = [],
     groupsPending = [];
   let pending = [],
-    rawBalance = 0,
-    integerBalance = 0,
+    balance = 0,
     explicit = "";
   function flush() {
     if (pending.length) groupsPending.push(pending);
     pending = [];
-    rawBalance = 0;
-    integerBalance = 0;
+    balance = 0;
     explicit = "";
   }
   for (const row of extracted.rows) {
@@ -528,9 +521,8 @@ export async function importPlan(
       const d = amount(row.debit),
         c = amount(row.credit);
       parsed = { ...row, d, c, dateValue: dateString(row.date) };
-      if (!d.cents && !c.cents)
-        throw Error("السطر يحتوي حسابًا أو بيانًا ولكن بلا مبالغ");
-      if (d.cents && c.cents) throw Error("السطر يحتوي مدينًا ودائنًا معًا");
+      if (!d && !c) throw Error("السطر يحتوي حسابًا أو بيانًا ولكن بلا مبالغ");
+      if (d && c) throw Error("السطر يحتوي مدينًا ودائنًا معًا");
       if (!row.account) throw Error("اسم الحساب مفقود");
       if (
         row.currency &&
@@ -545,13 +537,8 @@ export async function importPlan(
       continue;
     }
     pending.push(parsed);
-    rawBalance += parsed.d.raw - parsed.c.raw;
-    integerBalance += parsed.d.cents - parsed.c.cents;
-    if (
-      !explicit &&
-      (integerBalance === 0 || Math.abs(rawBalance) < 0.005 - 1e-9)
-    )
-      flush();
+    balance = addAmounts(balance, addAmounts(parsed.d, -parsed.c));
+    if (!explicit && balance === 0) flush();
   }
   flush();
   const occurrence = new Map();
@@ -559,6 +546,29 @@ export async function importPlan(
   const existingKeys = new Set(
     knownEntries.map((e) => e.importKey).filter(Boolean),
   );
+  // Older imports hashed rounded halalas. Match their original Excel amounts
+  // so replaying a workbook cannot post the same journal a second time.
+  const legacyKeys = new Map();
+  for (const entry of knownEntries) {
+    if (!entry.importKey?.startsWith("excel-v1:")) continue;
+    const hash = entry.importKey.split(":")[1];
+    const candidates = legacyKeys.get(hash) || [];
+    candidates.push(entry);
+    legacyKeys.set(hash, candidates);
+  }
+  const sourceAmounts = (lines) =>
+    JSON.stringify(
+      lines
+        .map((l) => [
+          l.accountId,
+          l.centerId || "",
+          normalizeName(l.description),
+          Number(String(l.sourceDebit ?? riyals(l.debit)).replace(/,/g, "")),
+          Number(String(l.sourceCredit ?? riyals(l.credit)).replace(/,/g, "")),
+        ])
+        .map((row) => JSON.stringify(row))
+        .sort(),
+    );
   for (const group of groupsPending) {
     const errors = group.filter((r) => r.error).map((r) => r.error),
       warnings = [];
@@ -572,10 +582,6 @@ export async function importPlan(
       date = dates[0];
       if (dates.length !== 1)
         errors.push("أطراف القيد تحمل تواريخ مختلفة؛ صححها في Excel");
-      if (group.some((r) => r.d.rounded || r.c.rounded))
-        warnings.push(
-          "تم تقريب مبالغ Excel إلى منزلتين عشريتين مع الاحتفاظ بالقيم الأصلية",
-        );
       lines = group.map((r) => {
         const matches = chart.items.filter(
           (a) => normalizeName(a.name) === normalizeName(r.account),
@@ -593,8 +599,8 @@ export async function importPlan(
           accountId: a?.id || "",
           centerId: center[0]?.id || "",
           description: String(r.description ?? "").trim(),
-          debit: r.d.cents,
-          credit: r.c.cents,
+          debit: r.d,
+          credit: r.c,
           documentLinks: r.documentLinks || [],
           reference: String(r.reference ?? ""),
           notes: String(r.notes ?? ""),
@@ -622,22 +628,35 @@ export async function importPlan(
       } catch (e) {
         errors.push(e.message);
       }
-      const canonical = JSON.stringify({
-        date,
-        lines: group
-          .map((r, i) => [
-            normalizeName(r.account),
-            lines[i].debit,
-            lines[i].credit,
-            normalizeName(lines[i].description),
-            normalizeName(r.center),
-          ])
-          .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
-      });
-      const hash = await digest(canonical);
+      const canonical = (legacy = false) =>
+        JSON.stringify({
+          date,
+          lines: group
+            .map((r, i) => [
+              normalizeName(r.account),
+              legacy
+                ? Math.round((riyals(lines[i].debit) + Number.EPSILON) * 100)
+                : lines[i].debit,
+              legacy
+                ? Math.round((riyals(lines[i].credit) + Number.EPSILON) * 100)
+                : lines[i].credit,
+              normalizeName(lines[i].description),
+              normalizeName(r.center),
+            ])
+            .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+        });
+      const hash = await digest(canonical());
       const count = (occurrence.get(hash) || 0) + 1;
       occurrence.set(hash, count);
-      key = `excel-v1:${hash}:${count}`;
+      key = `excel-v2:${hash}:${count}`;
+      if (!existingKeys.has(key) && legacyKeys.size) {
+        const candidates = legacyKeys.get(await digest(canonical(true))) || [];
+        const signature = sourceAmounts(lines);
+        const index = candidates.findIndex(
+          (e) => sourceAmounts(e.lines) === signature,
+        );
+        if (index >= 0) key = candidates.splice(index, 1)[0].importKey;
+      }
       entry.importKey = key;
     }
     groupsOut.push({
@@ -651,8 +670,8 @@ export async function importPlan(
         : existingKeys.has(key)
           ? "duplicate"
           : "ready",
-      debit: lines.reduce((s, l) => s + l.debit, 0),
-      credit: lines.reduce((s, l) => s + l.credit, 0),
+      debit: lines.reduce((s, l) => addAmounts(s, l.debit), 0),
+      credit: lines.reduce((s, l) => addAmounts(s, l.credit), 0),
     });
   }
   return {

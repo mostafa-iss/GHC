@@ -218,12 +218,6 @@ export default function ImportPanel({ data, busy, onSave }) {
               الصالحة ({plan.errors.length}) دون حفظ.
             </label>
           )}
-          {plan.warnings.length > 0 && (
-            <p className="muted">
-              {plan.warnings.length} قيد يحتوي مبالغ مقربة إلى هللتين، مع
-              الاحتفاظ بالقيم الأصلية.
-            </p>
-          )}
           <div className="modal-footer">
             <span className="muted">شجرة الحسابات الحالية لن تتغير.</span>
             <button

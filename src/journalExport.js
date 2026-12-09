@@ -1,3 +1,4 @@
+import { riyals } from "./amounts.js";
 import { brandedWorkbook, addReportTable, saveWorkbook } from "./exports.js";
 import { entryDocuments, documentLink } from "./documents.js";
 // Excel columns deliberately match the user's daily-journal workbook.
@@ -9,8 +10,8 @@ export function journalExportRows(data, entries) {
       const link = l.documentLinks?.[0] || (!i ? docs[0] : null);
       return [
         "",
-        (l.debit || 0) / 100,
-        (l.credit || 0) / 100,
+        riyals(l.debit || 0),
+        riyals(l.credit || 0),
         "ريال سعودي",
         account(l.accountId),
         l.description || e.description,

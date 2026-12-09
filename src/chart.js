@@ -1,3 +1,4 @@
+import { addAmounts } from "./amounts.js";
 import { postedEntries, ledger } from "./accounting.js";
 export const sortAccounts = (accounts) =>
   [...accounts].sort((a, b) =>
@@ -18,7 +19,10 @@ export function chartModel(data) {
       const seen = new Set();
       while (a && !seen.has(a.id)) {
         seen.add(a.id);
-        balances.set(a.id, balances.get(a.id) + l.debit - l.credit);
+        balances.set(
+          a.id,
+          addAmounts(addAmounts(balances.get(a.id), l.debit), -l.credit),
+        );
         a = byId.get(a.parentId);
       }
     }
@@ -45,7 +49,7 @@ export function accountMovement(data, accountId, filter = {}) {
         r.date < filter.from &&
         (!filter.to || r.date <= filter.to),
     )
-    .reduce((s, r) => s + r.debit - r.credit, 0);
+    .reduce((s, r) => addAmounts(addAmounts(s, r.debit), -r.credit), 0);
   const rows = all.filter(
     (r) =>
       (!filter.from || r.date >= filter.from) &&
@@ -55,8 +59,8 @@ export function accountMovement(data, accountId, filter = {}) {
     rows,
     opening,
     closing: rows.at(-1)?.balance ?? opening,
-    debit: rows.reduce((s, r) => s + r.debit, 0),
-    credit: rows.reduce((s, r) => s + r.credit, 0),
+    debit: rows.reduce((s, r) => addAmounts(s, r.debit), 0),
+    credit: rows.reduce((s, r) => addAmounts(s, r.credit), 0),
   };
 }
 export function accountDeletionError(data, id) {

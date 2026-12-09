@@ -56,7 +56,7 @@ begin
   perform (entry->>'date')::date;
   d:=0;c:=0;
   for line in select value from jsonb_array_elements(entry->'lines') loop
-   if coalesce(line->>'debit','') !~ '^\d+$' or coalesce(line->>'credit','') !~ '^\d+$' then raise exception 'المبالغ يجب أن تكون هللات صحيحة'; end if;
+   if coalesce(line->>'debit','') !~ '^\d+(\.\d{1,4})?$' or coalesce(line->>'credit','') !~ '^\d+(\.\d{1,4})?$' then raise exception 'المبلغ بالريال يقبل حتى ست منازل عشرية'; end if;
    if ((line->>'debit')::numeric>0)=((line->>'credit')::numeric>0) then raise exception 'حدد طرفًا واحدًا لكل سطر'; end if;
    d:=d+(line->>'debit')::numeric;c:=c+(line->>'credit')::numeric;
    if not exists(select 1 from jsonb_array_elements(new_data->'accounts') a where a->>'id'=line->>'accountId') then raise exception 'حساب غير موجود'; end if;
@@ -73,7 +73,7 @@ begin
   if coalesce(entry->>'id','')='' or trim(coalesce(entry->>'description',''))='' or coalesce(entry->>'date','') !~ '^\d{4}-\d{2}-\d{2}$' or jsonb_typeof(entry->'lines') is distinct from 'array' then raise exception 'بيانات المسودة غير مكتملة'; end if;
   perform (entry->>'date')::date;
   for line in select value from jsonb_array_elements(entry->'lines') loop
-   if coalesce(line->>'debit','') !~ '^\d+$' or coalesce(line->>'credit','') !~ '^\d+$' or ((line->>'debit')::numeric>0 and (line->>'credit')::numeric>0) then raise exception 'مبالغ المسودة غير صالحة'; end if;
+   if coalesce(line->>'debit','') !~ '^\d+(\.\d{1,4})?$' or coalesce(line->>'credit','') !~ '^\d+(\.\d{1,4})?$' or ((line->>'debit')::numeric>0 and (line->>'credit')::numeric>0) then raise exception 'مبالغ المسودة غير صالحة'; end if;
    if coalesce(line->>'accountId','')<>'' and not exists(select 1 from jsonb_array_elements(new_data->'accounts') a where a->>'id'=line->>'accountId' and coalesce(a->>'parentId','')<>'' and coalesce(a->>'isGroup','false')<>'true' and not exists(select 1 from jsonb_array_elements(new_data->'accounts') child_row where child_row->>'parentId'=a->>'id')) then raise exception 'اختر آخر حساب فرعي فقط للمسودة'; end if;
    if coalesce(line->>'centerId','')<>'' and not exists(select 1 from jsonb_array_elements(new_data->'centers') center_row where center_row->>'id'=line->>'centerId') then raise exception 'مركز تكلفة المسودة غير موجود'; end if;
   end loop;
