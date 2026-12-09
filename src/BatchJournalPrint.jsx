@@ -1,3 +1,4 @@
+import { addAmounts } from "./amounts.js";
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import BrandLogo from "./BrandLogo.jsx";
@@ -66,10 +67,14 @@ export default function BatchJournalPrint({ entries, data, onDone }) {
               <tr>
                 <th colSpan={3}>الإجمالي</th>
                 <td className="numeric">
-                  {money(e.lines.reduce((s, l) => s + (l.debit || 0), 0))}
+                  {money(
+                    e.lines.reduce((s, l) => addAmounts(s, l.debit || 0), 0),
+                  )}
                 </td>
                 <td className="numeric">
-                  {money(e.lines.reduce((s, l) => s + (l.credit || 0), 0))}
+                  {money(
+                    e.lines.reduce((s, l) => addAmounts(s, l.credit || 0), 0),
+                  )}
                 </td>
               </tr>
             </tfoot>

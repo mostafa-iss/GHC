@@ -117,7 +117,7 @@ test("blocks conflicting dates, zero amount rows and unbalanced groups without a
   assert.equal(applyImport(p, d, { allowPartial: true }).entries.length, 1);
   assert.equal(applyImport(p, d, { accountsOnly: true }).entries.length, 0);
 });
-test("rounding to halalas never conceals an unbalanced compound entry", async () => {
+test("fractional halalas balance at their original precision", async () => {
   const d = seed();
   const p = await importPlan(
     extract([
@@ -127,9 +127,21 @@ test("rounding to halalas never conceals an unbalanced compound entry", async ()
     ]),
     d,
   );
-  assert.equal(p.ready.length, 0);
-  assert.equal(p.errors.length, 1);
-  assert.match(p.errors[0].errors.join(" "), /غير متوازن/);
+  assert.equal(p.ready.length, 1);
+  assert.equal(p.ready[0].entry.lines[0].debit, 0.5);
+  assert.equal(p.ready[0].credit, 1);
+});
+test("replaying a historical rounded import matches its exact source and preserves other amounts", async () => {
+  const data = seed();
+  const workbook = (value) => extract([
+    row(value, null, "بنك تجريبي"), row(null, value, "إيرادات"),
+  ]);
+  const legacy = applyImport(await importPlan(workbook(83.33), data), data);
+  const entry = legacy.entries[0];
+  entry.importKey = entry.importKey.replace("excel-v2:", "excel-v1:");
+  entry.lines[0].sourceDebit = entry.lines[1].sourceCredit = 83.333;
+  assert.equal((await importPlan(workbook(83.333), legacy)).duplicates.length, 1);
+  assert.equal((await importPlan(workbook(83.334), legacy)).ready.length, 1);
 });
 test("reads real XLSX cached formulas and styled dates without executing formulas", async () => {
   const w = new ExcelJS.Workbook(),

@@ -1,3 +1,4 @@
+import { addAmounts, validHalalas } from "./amounts.js";
 import { unzip, strFromU8, strToU8, zipSync } from "fflate";
 import { validateEntry } from "./accounting.js";
 import { validateDraft } from "./journals.js";
@@ -104,7 +105,7 @@ export function validateSnapshot(data) {
     )
       fail("حالة قيد مرحّل غير متسقة في النسخة");
     for (const key of ["debit", "credit"])
-      if (!Number.isSafeInteger(e.lines.reduce((s, l) => s + l[key], 0)))
+      if (!validHalalas(e.lines.reduce((s, l) => addAmounts(s, l[key]), 0)))
         fail("مجموع مبالغ القيد يتجاوز الحد المدعوم");
     if (e.attachments != null && !Array.isArray(e.attachments))
       fail("قائمة مرفقات غير صالحة");

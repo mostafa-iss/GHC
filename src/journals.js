@@ -1,3 +1,4 @@
+import { addAmounts, riyals, validHalalas } from "./amounts.js";
 import { validateEntry, postingAccounts } from "./accounting.js";
 export const isPosted = (data, e) => journalStatus(data, e) === "posted";
 export function journalStatus(data, e) {
@@ -85,7 +86,9 @@ export function filterJournals(data, f = {}, sort = {}) {
       !normalizeSearch(e.description).includes(normalizeSearch(f.search))
     )
       return false;
-    const amount = e.lines.reduce((s, l) => s + (l.debit || 0), 0) / 100;
+    const amount = riyals(
+      e.lines.reduce((s, l) => addAmounts(s, l.debit || 0), 0),
+    );
     if (
       (f.minAmount !== "" &&
         f.minAmount != null &&
@@ -129,8 +132,8 @@ export function validateDraft(entry, accounts, centers) {
     if (l.centerId && !centers.some((c) => c.id === l.centerId))
       throw Error("مركز التكلفة غير موجود");
     if (
-      !Number.isSafeInteger(l.debit) ||
-      !Number.isSafeInteger(l.credit) ||
+      !validHalalas(l.debit) ||
+      !validHalalas(l.credit) ||
       l.debit < 0 ||
       l.credit < 0 ||
       (l.debit && l.credit)

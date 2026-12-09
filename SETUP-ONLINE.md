@@ -56,4 +56,5 @@ VITE_SUPABASE_ANON_KEY=<public publishable key>
 
 1. [005_office_attachments.sql](supabase/migrations/005_office_attachments.sql) لإضافة أنواع الملفات إلى قائمة المرفقات المسموحة.
 2. [006_edit_posted_journals.sql](supabase/migrations/006_edit_posted_journals.sql) لحفظ تعديل القيد المُرحّل بنفس رقمه وتسجيله في سجل النشاط.
-3. انشر الواجهة على مشروع Cloudflare الخاص بالأكاديمية.
+3. [007_journal_precision.sql](supabase/migrations/007_journal_precision.sql) لدعم ست منازل عشرية في مبالغ القيود.
+4. انشر الواجهة على مشروع Cloudflare الخاص بالأكاديمية.

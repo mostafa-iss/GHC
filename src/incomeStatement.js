@@ -1,3 +1,4 @@
+import { addAmounts, riyals } from "./amounts.js";
 import { reportRows } from "./accounting.js";
 import { isReportMonth, monthBounds } from "./financialReports.js";
 export function reportMonths(from, to) {
@@ -34,20 +35,36 @@ export function incomeStatement(data, from, to, centerId = "") {
       .map((a) => {
         const values = periods.map((period) => {
           const r = period.find((r) => r.id === a.id);
-          return type === "revenue" ? r.credit - r.debit : r.debit - r.credit;
+          return type === "revenue"
+            ? addAmounts(r.credit, -r.debit)
+            : addAmounts(r.debit, -r.credit);
         });
-        return { ...a, values, total: values.reduce((s, n) => s + n, 0) };
+        return {
+          ...a,
+          values,
+          total: values.reduce((s, n) => addAmounts(s, n), 0),
+        };
       })
       .sort((a, b) => a.code.localeCompare(b.code, "en", { numeric: true }));
     const values = months.map((_, i) =>
-      rows.reduce((sum, r) => sum + r.values[i], 0),
+      rows.reduce((sum, r) => addAmounts(sum, r.values[i]), 0),
     );
-    return { type, rows, values, total: values.reduce((s, n) => s + n, 0) };
+    return {
+      type,
+      rows,
+      values,
+      total: values.reduce((s, n) => addAmounts(s, n), 0),
+    };
   });
-  const values = months.map(
-    (_, i) => sections[0].values[i] - sections[1].values[i],
+  const values = months.map((_, i) =>
+    addAmounts(sections[0].values[i], -sections[1].values[i]),
   );
-  return { months, sections, values, total: values.reduce((s, n) => s + n, 0) };
+  return {
+    months,
+    sections,
+    values,
+    total: values.reduce((s, n) => addAmounts(s, n), 0),
+  };
 }
 export function incomeExport(report, monthly) {
   return {
@@ -63,21 +80,21 @@ export function incomeExport(report, monthly) {
         ...s.rows.map((r) => [
           r.code,
           r.name,
-          ...(monthly ? r.values.map((n) => n / 100) : []),
-          r.total / 100,
+          ...(monthly ? r.values.map((n) => riyals(n)) : []),
+          riyals(r.total),
         ]),
         [
           "",
           s.type === "revenue" ? "إجمالي الإيرادات" : "إجمالي المصروفات",
-          ...(monthly ? s.values.map((n) => n / 100) : []),
-          s.total / 100,
+          ...(monthly ? s.values.map((n) => riyals(n)) : []),
+          riyals(s.total),
         ],
       ]),
       [
         "",
         "صافي الربح / الخسارة",
-        ...(monthly ? report.values.map((n) => n / 100) : []),
-        report.total / 100,
+        ...(monthly ? report.values.map((n) => riyals(n)) : []),
+        riyals(report.total),
       ],
     ],
   };

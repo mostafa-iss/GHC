@@ -59,6 +59,7 @@ test("database enforces roles, preserves journals, tracks trusted session identi
     );
     await db.exec(sql("migrations/004_activity_identity.sql"));
     await db.exec(sql("migrations/006_edit_posted_journals.sql"));
+    await db.exec(sql("migrations/007_journal_precision.sql"));
     const historical = (
       await db.query(
         "select actor_email from accounting_audit where description='سجل قديم'",
@@ -108,10 +109,14 @@ test("database enforces roles, preserves journals, tracks trusted session identi
     assert.equal(forged.sessionId, staffSid);
     let d = (await state()).data;
     const revision = structuredClone(d.entries[0]);
-    revision.lines[0].debit = revision.lines[1].credit = 1200;
+    revision.lines[0].debit = revision.lines[1].credit = 8333.3;
     d = saveJournal(d, revision, { post: true, editPosted: true });
     await save(d);
     assert.equal((await db.query("select app_activity('posted',null) as rows")).rows[0].rows[0].action, "تعديل قيد مرحّل");
+    assert.equal((await state()).data.entries[0].lines[0].debit, 8333.3);
+    const mismatch = structuredClone(d);
+    mismatch.entries[0].lines[0].debit = 8333.4;
+    await assert.rejects(save(mismatch), /غير متوازن/);
     const renumbered = structuredClone(d);
     renumbered.entries[0].number++;
     await assert.rejects(save(renumbered), /رقم قيد مرحّل/);
@@ -122,8 +127,8 @@ test("database enforces roles, preserves journals, tracks trusted session identi
         date: "2026-11-14",
         description: "staff draft",
         lines: [
-          { accountId: "cash", debit: 200, credit: 0 },
-          { accountId: "courses", debit: 0, credit: 200 },
+          { accountId: "cash", debit: 200.0001, credit: 0 },
+          { accountId: "courses", debit: 0, credit: 200.0001 },
         ],
       },
       { post: false },

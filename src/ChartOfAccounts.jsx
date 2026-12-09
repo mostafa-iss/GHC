@@ -1,3 +1,4 @@
+import { riyals } from "./amounts.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Folder,
@@ -217,22 +218,22 @@ export default function ChartOfAccounts({
           subtitle: `${selected.code} · ${from || "بداية التسجيل"} — ${to || "كل الفترات"} · SAR`,
           headers: ["التاريخ", "رقم القيد", "البيان", "مدين", "دائن", "الرصيد"],
           rows: [
-            ["", "", "رصيد أول المدة", "", "", movement.opening / 100],
+            ["", "", "رصيد أول المدة", "", "", riyals(movement.opening)],
             ...movement.rows.map((r) => [
               r.date,
               r.number,
               r.description,
-              r.debit / 100,
-              r.credit / 100,
-              r.balance / 100,
+              riyals(r.debit),
+              riyals(r.credit),
+              riyals(r.balance),
             ]),
             [
               "",
               "",
               "الإجمالي",
-              movement.debit / 100,
-              movement.credit / 100,
-              movement.closing / 100,
+              riyals(movement.debit),
+              riyals(movement.credit),
+              riyals(movement.closing),
             ],
           ],
           filename: `ghc-ledger-${selected.code}.xlsx`,
@@ -256,8 +257,8 @@ export default function ChartOfAccounts({
               a.code,
               a.name,
               types[a.type],
-              Math.max(b, 0) / 100,
-              Math.max(-b, 0) / 100,
+              riyals(Math.max(b, 0)),
+              riyals(Math.max(-b, 0)),
             ];
           }),
           filename: "ghc-chart-of-accounts.xlsx",

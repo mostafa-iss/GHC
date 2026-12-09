@@ -1,3 +1,5 @@
+import { addAmounts, riyals, validHalalas } from "./amounts.js";
+export { cents } from "./amounts.js";
 export const types = {
   asset: "الأصول",
   liability: "الالتزامات",
@@ -9,12 +11,7 @@ export const money = (n) =>
   new Intl.NumberFormat("en-SA", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(n / 100);
-export function cents(v) {
-  if (!/^\d+(\.\d{1,2})?$/.test(String(v)))
-    throw Error("أدخل مبلغًا موجبًا بحد أقصى منزلتين عشريتين");
-  return Math.round(Number(v) * 100);
-}
+  }).format(riyals(n));
 export function postingAccounts(accounts) {
   return accounts.filter(
     (a) =>
@@ -50,16 +47,16 @@ export function validateEntry(e, accounts, centers) {
     if (l.centerId && !centers.some((x) => x.id === l.centerId))
       throw Error("مركز التكلفة غير موجود");
     if (
-      !Number.isSafeInteger(l.debit) ||
-      !Number.isSafeInteger(l.credit) ||
+      !validHalalas(l.debit) ||
+      !validHalalas(l.credit) ||
       l.debit < 0 ||
       l.credit < 0 ||
       (!l.debit && !l.credit) ||
       (l.debit && l.credit)
     )
       throw Error("كل سطر يحتاج مبلغًا في المدين أو الدائن فقط");
-    d += l.debit;
-    c += l.credit;
+    d = addAmounts(d, l.debit);
+    c = addAmounts(c, l.credit);
   }
   if (d !== c || !d)
     throw Error("القيد غير متوازن: المدين يجب أن يساوي الدائن");
@@ -92,10 +89,11 @@ export function reportRows(
         for (const l of e.lines) {
           if (l.accountId !== a.id || (centerId && l.centerId !== centerId))
             continue;
-          if (from && e.date < from) opening += l.debit - l.credit;
+          if (from && e.date < from)
+            opening = addAmounts(opening, addAmounts(l.debit, -l.credit));
           else {
-            debit += l.debit;
-            credit += l.credit;
+            debit = addAmounts(debit, l.debit);
+            credit = addAmounts(credit, l.credit);
           }
         }
       }
@@ -104,7 +102,7 @@ export function reportRows(
         opening,
         debit,
         credit,
-        closing: opening + debit - credit,
+        closing: addAmounts(addAmounts(opening, debit), -credit),
       };
     });
 }
@@ -124,7 +122,7 @@ export function ledger(data, filter) {
         (filter.centerId && l.centerId !== filter.centerId)
       )
         continue;
-      balance += l.debit - l.credit;
+      balance = addAmounts(balance, addAmounts(l.debit, -l.credit));
       if (!filter.from || e.date >= filter.from)
         rows.push({
           ...l,

@@ -1,3 +1,4 @@
+import { addAmounts } from "./amounts.js";
 import React, { useState, useEffect } from "react";
 import {
   ChevronRight,
@@ -267,7 +268,11 @@ export default function JournalList({
                 </div>
               </div>
               <div className="journal-accounts">
-                <div className="debit-side" role="group" aria-label="الحساب المدين">
+                <div
+                  className="debit-side"
+                  role="group"
+                  aria-label="الحساب المدين"
+                >
                   <small className="side-caption">مدين</small>
                   {debits.map((l, i) => (
                     <AccountChip
@@ -278,7 +283,11 @@ export default function JournalList({
                     />
                   ))}
                 </div>
-                <div className="credit-side" role="group" aria-label="الحساب الدائن">
+                <div
+                  className="credit-side"
+                  role="group"
+                  aria-label="الحساب الدائن"
+                >
                   <small className="side-caption">دائن</small>
                   {credits.map((l, i) => (
                     <AccountChip
@@ -306,7 +315,7 @@ export default function JournalList({
               </div>
               <div className="journal-row-total">
                 <strong>
-                  {money(debits.reduce((s, l) => s + l.debit, 0))}
+                  {money(debits.reduce((s, l) => addAmounts(s, l.debit), 0))}
                 </strong>
                 <small>ر.س</small>
               </div>

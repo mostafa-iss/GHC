@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   seed,
   cents,
+  money,
   validateEntry,
   reportRows,
   ledger,
@@ -17,10 +18,21 @@ const make = (date, amount = 10000, centerId = "") => ({
     { accountId: "courses", debit: 0, credit: amount, centerId },
   ],
 });
-test("money uses integer halalas and rejects excess precision", () => {
+test("journal values retain six decimal places while display uses two", () => {
   assert.equal(cents("10.25"), 1025);
-  assert.throws(() => cents("1.001"));
+  assert.equal(cents("83.333"), 8333.3);
+  assert.equal(money(cents("83.333")), "83.33");
+  assert.equal(cents("0.000001"), 0.0001);
+  assert.throws(() => cents("0.0000001"));
   assert.throws(() => cents("-2"));
+});
+test("split lines balance at the saved precision even when their displayed amounts are zero", () => {
+  const data = seed(), entry = make("2026-01-01", cents("0.003"));
+  entry.lines[0].debit = cents("0.001");
+  entry.lines.push({ ...entry.lines[0], debit: cents("0.002") });
+  assert.equal(validateEntry(entry, data.accounts, []), true);
+  entry.lines[1].credit = cents("0.003001");
+  assert.throws(() => validateEntry(entry, data.accounts, []), /غير متوازن/);
 });
 test("balanced entries require posting accounts and one side per line", () => {
   const d = seed();

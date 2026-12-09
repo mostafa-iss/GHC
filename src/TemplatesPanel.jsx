@@ -1,3 +1,4 @@
+import { addAmounts } from "./amounts.js";
 import React from "react";
 import { Plus, Copy, Trash2, Pencil, BookCopy } from "lucide-react";
 import { money } from "./accounting.js";
@@ -34,7 +35,7 @@ export default function TemplatesPanel({
                 ))}
               </div>
               <strong>
-                {money(t.lines.reduce((s, l) => s + l.debit, 0))} ر.س
+                {money(t.lines.reduce((s, l) => addAmounts(s, l.debit), 0))} ر.س
               </strong>
               <div className="actions">
                 <button className="primary" onClick={() => onUse(t)}>

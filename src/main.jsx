@@ -1,3 +1,4 @@
+import { addAmounts, riyals, editAmount } from "./amounts.js";
 import DashboardTrend from "./DashboardTrend.jsx";
 import ActivityLog from "./ActivityLog.jsx";
 import BatchJournalPrint from "./BatchJournalPrint.jsx";
@@ -374,8 +375,8 @@ function App() {
         templateName: entry.name || entry.description,
         lines: copy.lines.map((l) => ({
           ...l,
-          debit: l.debit ? String(l.debit / 100) : "",
-          credit: l.credit ? String(l.credit / 100) : "",
+          debit: l.debit ? editAmount(l.debit) : "",
+          credit: l.credit ? editAmount(l.credit) : "",
         })),
       },
     });
@@ -405,8 +406,8 @@ function App() {
         ...entry,
         lines: entry.lines.map((line) => ({
           ...line,
-          debit: line.debit ? (line.debit / 100).toFixed(2) : "",
-          credit: line.credit ? (line.credit / 100).toFixed(2) : "",
+          debit: line.debit ? editAmount(line.debit) : "",
+          credit: line.credit ? editAmount(line.credit) : "",
         })),
       },
     });
@@ -608,7 +609,9 @@ function App() {
     const parents = new Set(data.accounts.map((account) => account.parentId));
     return rows.filter(
       (row) =>
-        !row.isGroup && !parents.has(row.id) && (!filter.hideZero || row.debit !== row.credit),
+        !row.isGroup &&
+        !parents.has(row.id) &&
+        (!filter.hideZero || row.debit !== row.credit),
     );
   }, [page, rows, filter.hideZero, data.accounts]);
   const dashboardTotals = useMemo(() => {
@@ -616,8 +619,10 @@ function App() {
       expense = 0;
     if (page === "dashboard") {
       for (const row of rows) {
-        if (row.type === "revenue") revenue += row.credit - row.debit;
-        if (row.type === "expense") expense += row.debit - row.credit;
+        if (row.type === "revenue")
+          revenue = addAmounts(revenue, addAmounts(row.credit, -row.debit));
+        if (row.type === "expense")
+          expense = addAmounts(expense, addAmounts(row.debit, -row.credit));
       }
     }
     return { revenue, expense };
@@ -640,16 +645,19 @@ function App() {
         const items = rows.filter((r) => ids.has(r.id));
         return {
           ...a,
-          opening: items.reduce((s, r) => s + r.opening, 0),
-          debit: items.reduce((s, r) => s + r.debit, 0),
-          credit: items.reduce((s, r) => s + r.credit, 0),
-          closing: items.reduce((s, r) => s + r.closing, 0),
+          opening: items.reduce((s, r) => addAmounts(s, r.opening), 0),
+          debit: items.reduce((s, r) => addAmounts(s, r.debit), 0),
+          credit: items.reduce((s, r) => addAmounts(s, r.credit), 0),
+          closing: items.reduce((s, r) => addAmounts(s, r.closing), 0),
         };
       }),
     [rows, data.accounts],
   );
   const totals = rows.reduce(
-    (t, r) => ({ debit: t.debit + r.debit, credit: t.credit + r.credit }),
+    (t, r) => ({
+      debit: addAmounts(t.debit, r.debit),
+      credit: addAmounts(t.credit, r.credit),
+    }),
     { debit: 0, credit: 0 },
   );
   async function exportRows() {
@@ -671,8 +679,8 @@ function App() {
           e.number,
           e.date,
           e.description,
-          e.lines.reduce((s, l) => s + l.debit, 0) / 100,
-          e.lines.reduce((s, l) => s + l.credit, 0) / 100,
+          riyals(e.lines.reduce((s, l) => addAmounts(s, l.debit), 0)),
+          riyals(e.lines.reduce((s, l) => addAmounts(s, l.credit), 0)),
           entryDocuments(e, data.entryDocuments?.[e.id])
             .map((d) => d.url)
             .join("\n"),
@@ -686,35 +694,46 @@ function App() {
             values.push([
               r.code,
               r.name,
-              (type === "revenue" ? r.credit - r.debit : r.debit - r.credit) /
-                100,
+              riyals(
+                type === "revenue"
+                  ? addAmounts(r.credit, -r.debit)
+                  : addAmounts(r.debit, -r.credit),
+              ),
             ]);
           values.push([
             "",
             "إجمالي " + types[type],
-            rows
-              .filter((r) => r.type === type)
-              .reduce(
-                (s, r) =>
-                  s +
-                  (type === "revenue"
-                    ? r.credit - r.debit
-                    : r.debit - r.credit),
-                0,
-              ) / 100,
+            riyals(
+              rows
+                .filter((r) => r.type === type)
+                .reduce(
+                  (s, r) =>
+                    addAmounts(
+                      s,
+                      type === "revenue"
+                        ? addAmounts(r.credit, -r.debit)
+                        : addAmounts(r.debit, -r.credit),
+                    ),
+                  0,
+                ),
+            ),
           ]);
         }
         values.push([
           "",
           "صافي الربح / الخسارة",
-          rows.reduce(
-            (s, r) =>
-              s +
-              (["revenue", "expense"].includes(r.type)
-                ? r.credit - r.debit
-                : 0),
-            0,
-          ) / 100,
+          riyals(
+            rows.reduce(
+              (s, r) =>
+                addAmounts(
+                  s,
+                  ["revenue", "expense"].includes(r.type)
+                    ? addAmounts(r.credit, -r.debit)
+                    : 0,
+                ),
+              0,
+            ),
+          ),
         ]);
       } else {
         headers = [
@@ -730,32 +749,34 @@ function App() {
         values = trialRows.map((r) => [
           r.code,
           r.name,
-          Math.max(r.opening, 0) / 100,
-          Math.max(-r.opening, 0) / 100,
-          r.debit / 100,
-          r.credit / 100,
-          Math.max(r.closing, 0) / 100,
-          Math.max(-r.closing, 0) / 100,
+          riyals(Math.max(r.opening, 0)),
+          riyals(Math.max(-r.opening, 0)),
+          riyals(r.debit),
+          riyals(r.credit),
+          riyals(Math.max(r.closing, 0)),
+          riyals(Math.max(-r.closing, 0)),
         ]);
         values.push([
           "",
           "الإجمالي",
-          ...Array.from(
-            { length: 6 },
-            (_, i) =>
+          ...Array.from({ length: 6 }, (_, i) =>
+            riyals(
               rows.reduce(
                 (s, r) =>
-                  s +
-                  [
-                    Math.max(r.opening, 0),
-                    Math.max(-r.opening, 0),
-                    r.debit,
-                    r.credit,
-                    Math.max(r.closing, 0),
-                    Math.max(-r.closing, 0),
-                  ][i],
+                  addAmounts(
+                    s,
+                    [
+                      Math.max(r.opening, 0),
+                      Math.max(-r.opening, 0),
+                      r.debit,
+                      r.credit,
+                      Math.max(r.closing, 0),
+                      Math.max(-r.closing, 0),
+                    ][i],
+                  ),
                 0,
-              ) / 100,
+              ),
+            ),
           ),
         ]);
       }
@@ -962,7 +983,9 @@ function App() {
           </div>
           <div className="profile">
             {!cloud && <span className="mode demo">وضع تجريبي محلي</span>}
-            <span className="avatar" aria-hidden="true">G</span>
+            <span className="avatar" aria-hidden="true">
+              G
+            </span>
             <span>
               GHC Academy<small>{isAdmin ? "أدمن" : "محاسب"}</small>
             </span>
@@ -1017,7 +1040,8 @@ function App() {
           )}
           {cloud && version > 0 && data.journalWorkflowVersion !== 2 && (
             <div className="error">
-              إعداد قاعدة بيانات GHC Academy غير مكتمل. راجع مسؤول النظام قبل حفظ القيود.
+              إعداد قاعدة بيانات GHC Academy غير مكتمل. راجع مسؤول النظام قبل
+              حفظ القيود.
             </div>
           )}
           {error && (
@@ -1288,7 +1312,12 @@ function App() {
                   </div>
                   <strong>
                     <bdi>
-                      {money(dashboardTotals.revenue - dashboardTotals.expense)}
+                      {money(
+                        addAmounts(
+                          dashboardTotals.revenue,
+                          -dashboardTotals.expense,
+                        ),
+                      )}
                     </bdi>{" "}
                     <small>ر.س</small>
                   </strong>
@@ -1754,15 +1783,17 @@ function App() {
                               {money(
                                 rows.reduce(
                                   (s, r) =>
-                                    s +
-                                    [
-                                      Math.max(r.opening, 0),
-                                      Math.max(-r.opening, 0),
-                                      r.debit,
-                                      r.credit,
-                                      Math.max(r.closing, 0),
-                                      Math.max(-r.closing, 0),
-                                    ][i],
+                                    addAmounts(
+                                      s,
+                                      [
+                                        Math.max(r.opening, 0),
+                                        Math.max(-r.opening, 0),
+                                        r.debit,
+                                        r.credit,
+                                        Math.max(r.closing, 0),
+                                        Math.max(-r.closing, 0),
+                                      ][i],
+                                    ),
                                   0,
                                 ),
                               )}
@@ -1792,8 +1823,8 @@ function App() {
                                 <td className="numeric">
                                   {money(
                                     type === "revenue"
-                                      ? r.credit - r.debit
-                                      : r.debit - r.credit,
+                                      ? addAmounts(r.credit, -r.debit)
+                                      : addAmounts(r.debit, -r.credit),
                                   )}
                                 </td>
                               </tr>
@@ -1808,10 +1839,12 @@ function App() {
                                   .filter((r) => r.type === type)
                                   .reduce(
                                     (s, r) =>
-                                      s +
-                                      (type === "revenue"
-                                        ? r.credit - r.debit
-                                        : r.debit - r.credit),
+                                      addAmounts(
+                                        s,
+                                        type === "revenue"
+                                          ? addAmounts(r.credit, -r.debit)
+                                          : addAmounts(r.debit, -r.credit),
+                                      ),
                                     0,
                                   ),
                               )}{" "}
@@ -1828,10 +1861,12 @@ function App() {
                       {money(
                         rows.reduce(
                           (s, r) =>
-                            s +
-                            (["revenue", "expense"].includes(r.type)
-                              ? r.credit - r.debit
-                              : 0),
+                            addAmounts(
+                              s,
+                              ["revenue", "expense"].includes(r.type)
+                                ? addAmounts(r.credit, -r.debit)
+                                : 0,
+                            ),
                           0,
                         ),
                       )}{" "}
@@ -2159,7 +2194,7 @@ function EntryTable({
                 </div>
               </td>
               <td className="numeric">
-                {money(e.lines.reduce((s, l) => s + l.debit, 0))}
+                {money(e.lines.reduce((s, l) => addAmounts(s, l.debit), 0))}
               </td>
               <td>
                 <span className={"journal-state " + e.status}>
@@ -2323,8 +2358,8 @@ function NewEntryPage({ accountId, source, ...props }) {
         ...copy,
         lines: copy.lines.map((line) => ({
           ...line,
-          debit: line.debit ? String(line.debit / 100) : "",
-          credit: line.credit ? String(line.credit / 100) : "",
+          debit: line.debit ? editAmount(line.debit) : "",
+          credit: line.credit ? editAmount(line.credit) : "",
         })),
       };
     }
@@ -2392,24 +2427,24 @@ function EntryForm({
       row?.querySelector("[data-order-button]:not(:disabled)")?.focus();
     });
   }
-  const lines = readOnly
-    ? v.lines.map((l) => ({
-        ...l,
-        debit: (l.debit / 100).toFixed(2),
-        credit: (l.credit / 100).toFixed(2),
-      }))
-    : v.lines;
+  const lines = v.lines;
   function change(i, key, val) {
     setV({
       ...v,
       lines: v.lines.map((l, j) => (j === i ? { ...l, [key]: val } : l)),
     });
   }
-  const d = lines.reduce(
-      (s, l) => s + Math.round(Number(l.debit || 0) * 100),
-      0,
-    ),
-    c = lines.reduce((s, l) => s + Math.round(Number(l.credit || 0) * 100), 0);
+  let d = 0,
+    c = 0,
+    amountError = "";
+  try {
+    for (const line of lines) {
+      d = addAmounts(d, readOnly ? line.debit : cents(line.debit || "0"));
+      c = addAmounts(c, readOnly ? line.credit : cents(line.credit || "0"));
+    }
+  } catch (error) {
+    amountError = error.message;
+  }
   return (
     <form
       onSubmit={(e) => {
@@ -2681,8 +2716,8 @@ function EntryForm({
                         disabled={readOnly}
                         type="number"
                         min="0"
-                        step="0.01"
-                        value={l[k]}
+                        step="any"
+                        value={readOnly ? money(l[k]).replace(/,/g, "") : l[k]}
                         placeholder="0.00"
                         onChange={(e) => change(i, k, e.target.value)}
                       />
@@ -2714,8 +2749,8 @@ function EntryForm({
             <tfoot>
               <tr>
                 <td colSpan="4">الإجمالي</td>
-                <td className="numeric">{money(d)}</td>
-                <td className="numeric">{money(c)}</td>
+                <td className="numeric">{amountError ? "—" : money(d)}</td>
+                <td className="numeric">{amountError ? "—" : money(c)}</td>
                 {!readOnly && <td />}
               </tr>
             </tfoot>
@@ -2738,10 +2773,13 @@ function EntryForm({
               إضافة سطر
             </button>
           )}
-          <span className={d === c && d ? "balanced" : "unbalanced"}>
-            {d === c && d
-              ? "✓ القيد متوازن"
-              : `الفرق: ${money(Math.abs(d - c))} ر.س`}
+          <span
+            className={!amountError && d === c && d ? "balanced" : "unbalanced"}
+          >
+            {amountError ||
+              (d === c && d
+                ? "✓ القيد متوازن"
+                : `الفرق: ${editAmount(Math.abs(addAmounts(d, -c)))} ر.س`)}
           </span>
         </div>
       </div>
@@ -2792,7 +2830,9 @@ function Login({ onDemo, onError, error }) {
                     password,
                   });
                   if (error)
-                    onError("تعذر الدخول. تحقق من البريد الإلكتروني وكلمة المرور.");
+                    onError(
+                      "تعذر الدخول. تحقق من البريد الإلكتروني وكلمة المرور.",
+                    );
                 } catch {
                   onError("تعذر الاتصال. حاول مرة أخرى.");
                 } finally {
